@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.2.0",
   "description": "Wildcat Studio — Desktop cartridge CAD, chamber reamer modeling, and internal volumetrics suite",
-  "license": "MIT",
+  "license": "BSD-3-Clause",
   "type": "module",
   "scripts": {
     "dev": "vite",

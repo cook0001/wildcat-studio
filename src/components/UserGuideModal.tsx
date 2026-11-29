@@ -249,7 +249,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               fontSize: '11.5px',
               color: 'var(--text-muted)'
             }}>
-              <span><strong>MIT Open-Source License:</strong> Open source under permissive MIT terms. View full license &amp; safety disclaimers in Settings &rarr; <em>Software License &amp; Legal Terms...</em></span>
+              <span><strong>BSD 3-Clause License:</strong> Open source under BSD 3-Clause terms. View full license &amp; safety disclaimers in Settings &rarr; <em>Software License &amp; Legal Terms...</em></span>
               <FileText size={13} color="var(--cad-cyan)" />
             </div>
           </div>

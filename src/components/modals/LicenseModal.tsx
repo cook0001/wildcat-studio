@@ -22,28 +22,38 @@ type TabKey = 'eula' | 'algorithms' | 'safety' | 'opensource';
 
 const APP_VER = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.2.0';
 
-const FULL_LICENSE_TEXT = `WILDCAT STUDIO — MIT LICENSE & ENGINEERING SAFETY NOTICE
-Version ${APP_VER} • Copyright (c) 2026 Daniel Cook / Wildcat Studio
+const FULL_LICENSE_TEXT = `WILDCAT STUDIO — BSD 3-CLAUSE LICENSE & ENGINEERING SAFETY NOTICE
+Version ${APP_VER} • Copyright (c) 2026 Daniel Cook (cook0001)
 
-MIT License
+BSD 3-Clause License
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Copyright (c) 2026 Daniel Cook (cook0001)
+All rights reserved.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 MATHEMATICAL IMPLEMENTATION & ATTRIBUTION
 All mathematical and ballistic calculations implemented in Wildcat Studio are independent derivations:
@@ -165,7 +175,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                   color: 'var(--cad-cyan)',
                   border: '1px solid rgba(79, 143, 214, 0.3)'
                 }}>
-                  MIT Open Source
+                  BSD 3-Clause
                 </span>
               </div>
               <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
@@ -204,7 +214,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
           flexShrink: 0
         }}>
           {[
-            { key: 'eula', label: 'MIT License', icon: FileText },
+            { key: 'eula', label: 'BSD 3-Clause License', icon: FileText },
             { key: 'algorithms', label: 'Algorithms & Formulas', icon: Code2 },
             { key: 'safety', label: 'Safety & Liability Advisory', icon: AlertTriangle },
             { key: 'opensource', label: 'Open Source Notices', icon: ShieldCheck },
@@ -260,19 +270,19 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                 color: '#e2e8f0'
               }}>
                 <strong style={{ color: 'var(--cad-cyan)', display: 'block', marginBottom: '4px' }}>
-                  MIT Open-Source Grant
+                  BSD 3-Clause Open-Source Grant
                 </strong>
-                Wildcat Studio is open-source software licensed under the permissive MIT License for individual gunsmiths, toolmakers, cartridge wildcatters, researchers, and precision shooting enthusiasts. You are free to use, study, modify, distribute, and build upon both the source code and binaries.
+                Wildcat Studio is open-source software licensed under the BSD 3-Clause License for individual gunsmiths, toolmakers, cartridge wildcatters, researchers, and precision shooting enthusiasts. You are free to use, study, modify, distribute, and build upon both the source code and binaries.
               </div>
 
               <div>
                 <h4 style={{ color: '#fff', fontSize: '13px', fontWeight: 700, margin: '0 0 6px 0' }}>
-                  1. Permitted Uses &amp; Rights (MIT)
+                  1. Permitted Uses &amp; Rights (BSD-3-Clause)
                 </h4>
                 <ul style={{ paddingLeft: '20px', margin: '0 0 10px 0' }}>
                   <li>Designing, editing, saving, and sharing custom cartridge specifications in open interchange formats (<code>.wildcat</code>, <code>.wcs</code>, <code>.qdf</code>, <code>.vol</code>).</li>
                   <li>Exporting engineering blueprints, reamer requisition forms, DXF vectors, and 3D STL meshes for chamber tooling and reloading experimentation.</li>
-                  <li>Using, copying, modifying, merging, publishing, and distributing copies of the Software without restriction under the terms of the MIT License.</li>
+                  <li>Redistributing and using source and binary forms, with or without modification, under the terms of the BSD 3-Clause License (retaining copyright notices and without using author/contributor names for endorsement without permission).</li>
                   <li>Reviewing source code, submitting pull requests, and building release binaries directly from the public GitHub repository (<a href="https://github.com/cook0001/wildcat-studio" onClick={(e) => { e.preventDefault(); openExternalLink('https://github.com/cook0001/wildcat-studio'); }} style={{ color: 'var(--cad-cyan)', textDecoration: 'underline', cursor: 'pointer' }}>github.com/cook0001/wildcat-studio</a>).</li>
                 </ul>
               </div>
@@ -282,7 +292,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                   2. Warranty Disclaimer
                 </h4>
                 <p style={{ margin: 0 }}>
-                  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. Always verify all chamber tolerances with physical gauges before cutting metal or loading ammunition.
+                  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. Always verify all chamber tolerances with physical gauges before cutting metal or loading ammunition.
                 </p>
               </div>
 
@@ -291,7 +301,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                   3. Copyright &amp; Attribution
                 </h4>
                 <p style={{ margin: 0 }}>
-                  Copyright © 2026 Daniel Cook / Wildcat Studio. Trademarks, registered cartridge designations, and toolmaker names (e.g. SAAMI, CIP, JGS, PTG, Manson) belong to their respective holders and are referenced for dimensional interoperability only.
+                  Copyright © 2026 Daniel Cook (cook0001). Trademarks, registered cartridge designations, and toolmaker names (e.g. SAAMI, CIP, JGS, PTG, Manson) belong to their respective holders and are referenced for dimensional interoperability only.
                 </p>
               </div>
             </>

@@ -58,4 +58,4 @@ All dimensions, water capacity calculations, forming notes, and predicted pressu
 
 ## License
 
-Released under the [MIT License](LICENSE). Copyright (c) 2026 Daniel Cook / Wildcat Studio.
+Released under the [BSD 3-Clause License](LICENSE). Copyright (c) 2026 Daniel Cook (cook0001).

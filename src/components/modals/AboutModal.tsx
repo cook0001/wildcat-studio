@@ -232,7 +232,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenL
             gap: '6px'
           }}>
             <div>
-              <strong style={{ color: '#fff' }}>MIT Open-Source License:</strong> Independent implementation. Dimensional formulas are derived from public SAAMI/CIP technical drawings and Don Miller stability equations.
+              <strong style={{ color: '#fff' }}>BSD 3-Clause License:</strong> Independent implementation. Dimensional formulas are derived from public SAAMI/CIP technical drawings and Don Miller stability equations.
             </div>
             {onOpenLicense && (
               <button
