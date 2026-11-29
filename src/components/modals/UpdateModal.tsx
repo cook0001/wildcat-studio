@@ -35,7 +35,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 }) => {
   const [status, setStatus] = useState<UpdateStatus>('idle');
   const [currentVersion, setCurrentVersion] = useState<string>(
-    typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
+    typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.2.0'
   );
   const [newVersion, setNewVersion] = useState<string>('');
   const [releaseNotes, setReleaseNotes] = useState<string>('');
@@ -109,20 +109,36 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   }, [status, activeUpdate, onUpdateAvailableChange]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    if (status === 'idle') {
-      if (availableUpdate && availableUpdate.available) {
-        setActiveUpdate(availableUpdate);
-        if (availableUpdate.currentVersion) setCurrentVersion(availableUpdate.currentVersion);
-        setNewVersion(availableUpdate.version);
-        setReleaseNotes(availableUpdate.body || 'No release notes provided.');
-        setReleaseDate(availableUpdate.date || '');
-        setStatus('available');
-      } else {
-        checkForUpdates(true);
+    if (!isOpen) {
+      if (status === 'up-to-date' || status === 'error') {
+        setStatus('idle');
       }
+      return;
+    }
+    setAutoCheck(isAutoUpdateEnabled());
+    if (availableUpdate && availableUpdate.available && status !== 'downloading' && status !== 'ready-restart') {
+      setActiveUpdate(availableUpdate);
+      if (availableUpdate.currentVersion) setCurrentVersion(availableUpdate.currentVersion);
+      setNewVersion(availableUpdate.version);
+      setReleaseNotes(availableUpdate.body || 'No release notes provided.');
+      setReleaseDate(availableUpdate.date || '');
+      setStatus('available');
+    } else if (status === 'idle') {
+      checkForUpdates(true);
     }
   }, [isOpen, status, availableUpdate, checkForUpdates]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && status !== 'downloading') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, status, onClose]);
 
   const handleDownloadAndInstall = async () => {
     if (!activeUpdate) return;
@@ -185,7 +201,13 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div style={{
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && status !== 'downloading') {
+          onClose();
+        }
+      }}
+      style={{
       position: 'fixed',
       top: 0,
       left: 0,
@@ -201,12 +223,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       padding: '20px'
     }}>
       <div style={{
-        background: 'linear-gradient(145deg, #111722, #0c1018)',
+        background: 'var(--bg-secondary)',
         border: '1px solid var(--border-color)',
         borderRadius: '16px',
         width: '100%',
         maxWidth: '540px',
-        boxShadow: '0 24px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 210, 255, 0.15)',
+        boxShadow: '0 24px 60px rgba(0, 0, 0, 0.75)',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden'
@@ -225,8 +247,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              background: 'rgba(0, 210, 255, 0.12)',
-              border: '1px solid rgba(0, 210, 255, 0.3)',
+              background: 'rgba(79, 143, 214, 0.12)',
+              border: '1px solid rgba(79, 143, 214, 0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -284,10 +306,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               fontSize: '0.85rem',
               fontWeight: 600,
               color: '#fff',
-              background: 'rgba(0, 210, 255, 0.1)',
+              background: 'rgba(79, 143, 214, 0.1)',
               padding: '2px 8px',
               borderRadius: '6px',
-              border: '1px solid rgba(0, 210, 255, 0.25)'
+              border: '1px solid rgba(79, 143, 214, 0.25)'
             }}>
               v{currentVersion}
             </span>
@@ -352,8 +374,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{
                 padding: '16px',
-                background: 'rgba(0, 210, 255, 0.06)',
-                border: '1px solid rgba(0, 210, 255, 0.3)',
+                background: 'rgba(79, 143, 214, 0.06)',
+                border: '1px solid rgba(79, 143, 214, 0.3)',
                 borderRadius: '12px',
                 display: 'flex',
                 alignItems: 'center',
@@ -364,7 +386,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                     width: '36px',
                     height: '36px',
                     borderRadius: '8px',
-                    background: 'rgba(0, 210, 255, 0.15)',
+                    background: 'rgba(79, 143, 214, 0.15)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -390,9 +412,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   letterSpacing: '0.05em',
                   padding: '3px 8px',
                   borderRadius: '6px',
-                  background: 'rgba(0, 210, 255, 0.18)',
+                  background: 'rgba(79, 143, 214, 0.18)',
                   color: 'var(--cad-cyan)',
-                  border: '1px solid rgba(0, 210, 255, 0.4)'
+                  border: '1px solid rgba(79, 143, 214, 0.4)'
                 }}>
                   New Release
                 </span>
@@ -428,8 +450,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           {status === 'downloading' && (
             <div style={{
               padding: '20px',
-              background: 'rgba(0, 210, 255, 0.05)',
-              border: '1px solid rgba(0, 210, 255, 0.25)',
+              background: 'rgba(79, 143, 214, 0.05)',
+              border: '1px solid rgba(79, 143, 214, 0.25)',
               borderRadius: '12px',
               display: 'flex',
               flexDirection: 'column',
@@ -455,7 +477,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 <div style={{
                   width: `${downloadProgress}%`,
                   height: '100%',
-                  background: 'linear-gradient(90deg, #00d2ff, #388bfd)',
+                  background: 'var(--cad-cyan)',
                   borderRadius: '999px',
                   transition: 'width 0.2s ease-out'
                 }} />
@@ -583,7 +605,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 type="button"
                 onClick={handleDownloadAndInstall}
                 style={{
-                  background: 'linear-gradient(135deg, #00d2ff, #0099cc)',
+                  background: 'var(--cad-cyan)',
                   border: 'none',
                   color: '#000',
                   borderRadius: '8px',
@@ -594,7 +616,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '7px',
-                  boxShadow: '0 4px 14px rgba(0, 210, 255, 0.35)'
+                  boxShadow: '0 4px 14px rgba(79, 143, 214, 0.35)'
                 }}
               >
                 <Download style={{ width: '15px', height: '15px' }} />
@@ -607,7 +629,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 type="button"
                 onClick={handleRelaunch}
                 style={{
-                  background: 'linear-gradient(135deg, #3fb950, #2ea043)',
+                  background: 'var(--cad-green)',
                   border: 'none',
                   color: '#fff',
                   borderRadius: '8px',

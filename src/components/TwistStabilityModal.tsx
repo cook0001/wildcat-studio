@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CartridgeSpec, StabilityOptions } from '../types/cartridge';
 import { calculateMillerStability } from '../utils/volumetrics';
+import { resolveBulletProfile } from '../engine';
 import { getBulletsForCaliber, BULLET_OPTIONS } from '../data/bullets';
 import { X, Compass, Info, Check, Copy, Printer, Download } from 'lucide-react';
 import { openStandalonePrintWindow, saveExportFile } from '../utils/fileExport';
@@ -297,8 +298,9 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
     await openStandalonePrintWindow(printHtml, `${cartridge.name} Twist Stability Sheet`);
   };
 
-  // Stability Gauge needle position: clamp Sg between 0.5 and 2.5 mapped to 0% to 100%
-  const needlePct = Math.max(0, Math.min(100, ((result.sg - 0.5) / 2.0) * 100));
+  // Stability Gauge needle position: clamp Sg between 0.5 and 3.0 mapped to 0% to 100%
+  // Matches exact status bands: <1.0 (0-20%), 1.0-1.5 (20-40%), 1.5-2.5 (40-80%), >2.5 (80-100%)
+  const needlePct = Math.max(0, Math.min(100, ((result.sg - 0.5) / 2.5) * 100));
 
   return (
     <div
@@ -472,7 +474,7 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
                   1 : {result.optimal_twist_inches.toFixed(1)}"
                 </span>
                 <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '1px' }}>
-                  {isMetric ? `1 in ${(result.optimal_twist_inches * 25.4).toFixed(0)} mm` : 'calibers per turn'}
+                  {isMetric ? `1 in ${(result.optimal_twist_inches * 25.4).toFixed(0)} mm` : 'inches per turn'}
                 </span>
               </div>
             </div>
@@ -482,16 +484,16 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-muted)', marginBottom: '4px' }}>
                 <span>0.5 (Tumble)</span>
                 <span style={{ color: '#f59e0b' }}>1.0 (Marginal)</span>
-                <span style={{ color: '#10b981', fontWeight: 700 }}>1.5 (Match Ideal)</span>
-                <span style={{ color: '#3b82f6' }}>2.0 (Overspin)</span>
-                <span>2.5+</span>
+                <span style={{ color: '#10b981', fontWeight: 700 }}>1.5 (Stable)</span>
+                <span style={{ color: '#3b82f6' }}>2.5 (High Spin)</span>
+                <span>3.0+</span>
               </div>
 
               <div style={{ position: 'relative', height: '10px', borderRadius: '5px', overflow: 'hidden', display: 'flex' }}>
-                <div style={{ width: '25%', background: '#ef4444' }} title="Unstable (<1.0)" />
-                <div style={{ width: '15%', background: '#f59e0b' }} title="Marginal (1.0 - 1.3)" />
-                <div style={{ width: '35%', background: '#10b981' }} title="Optimal (1.3 - 2.0)" />
-                <div style={{ width: '25%', background: '#3b82f6' }} title="Over-Stabilized (>2.0)" />
+                <div style={{ width: '20%', background: '#ef4444' }} title="Unstable (<1.0)" />
+                <div style={{ width: '20%', background: '#f59e0b' }} title="Marginal (1.0 - 1.5)" />
+                <div style={{ width: '40%', background: '#10b981' }} title="Fully Stable (1.5 - 2.5)" />
+                <div style={{ width: '20%', background: '#3b82f6' }} title="High Spin (>2.5)" />
               </div>
 
               {/* Needle pointer */}
@@ -562,12 +564,20 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
                       if (b) {
                         setBulletWeight(b.weight_grains);
                         setBulletLength(b.length_inches);
+                        const inferred = resolveBulletProfile({
+                          ...cartridge,
+                          bullet_diameter: b.caliber_inches,
+                          bullet_weight_grains: b.weight_grains,
+                          bullet_length: b.length_inches,
+                          bullet_profile: undefined,
+                        });
+                        setPlasticTipLengthIn(inferred.plastic_tip_length_in);
                       }
                     }}
                     style={{
                       background: 'var(--bg-secondary)',
                       color: '#fff',
-                      border: `1px solid ${activeBullet ? 'rgba(0, 210, 255, 0.6)' : 'rgba(0, 210, 255, 0.35)'}`,
+                      border: `1px solid ${activeBullet ? 'rgba(79, 143, 214, 0.6)' : 'rgba(79, 143, 214, 0.35)'}`,
                       borderRadius: '6px',
                       padding: '4px 8px',
                       fontSize: '11px',
@@ -721,7 +731,12 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
                   max="130"
                   step="1"
                   value={temperatureF}
-                  onChange={(e) => setTemperatureF(parseFloat(e.target.value) || 59)}
+                  onChange={(e) => {
+                    const parsed = parseFloat(e.target.value);
+                    if (Number.isFinite(parsed)) {
+                      setTemperatureF(parsed);
+                    }
+                  }}
                   style={{
                     width: '100%',
                     background: 'var(--bg-secondary)',
@@ -814,7 +829,7 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
           </div>
 
           {/* Miller Twist Reference Matrix */}
-          <div style={{ background: 'rgba(15, 20, 31, 0.5)', borderRadius: '8px', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
+          <div style={{ background: 'rgba(22, 25, 31, 0.5)', borderRadius: '8px', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
             <div
               style={{
                 padding: '8px 12px',
@@ -839,10 +854,10 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
                   color: 'var(--cad-cyan)',
                   fontWeight: 700,
                   fontFamily: 'var(--font-mono)',
-                  background: 'rgba(0, 210, 255, 0.12)',
+                  background: 'rgba(79, 143, 214, 0.12)',
                   padding: '2px 7px',
                   borderRadius: '3px',
-                  border: '1px solid rgba(0, 210, 255, 0.3)',
+                  border: '1px solid rgba(79, 143, 214, 0.3)',
                 }}
               >
                 Active: 1:{twistRate.toFixed(1)}"
@@ -858,7 +873,7 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
                     onClick={() => setTwistRate(testTwist)}
                     title={`Click to set barrel rifling to 1:${testTwist}"`}
                     style={{
-                      background: isSelected ? 'rgba(0, 210, 255, 0.18)' : 'var(--bg-secondary)',
+                      background: isSelected ? 'rgba(79, 143, 214, 0.18)' : 'var(--bg-secondary)',
                       padding: '8px 6px',
                       textAlign: 'center',
                       cursor: 'pointer',
@@ -934,7 +949,7 @@ Target full-BC benchmark: Sg >= 1.50 under coldest/densest operating atmosphere.
                 background: 'var(--cad-cyan)',
                 border: 'none',
                 borderRadius: '6px',
-                color: '#090d14',
+                color: '#111317',
                 padding: '6px 13px',
                 fontSize: '11.5px',
                 fontWeight: 700,

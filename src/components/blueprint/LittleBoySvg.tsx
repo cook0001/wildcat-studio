@@ -105,7 +105,7 @@ export const LittleBoySvg: React.FC<LittleBoySvgProps> = React.memo(({
       cx={originX + (caseLength / 2) * scale}
       cy={centerY - rRim - 0.12 * scale}
       r={0.06 * scale}
-      fill="#0a0d13"
+      fill="#111317"
     />
 
     <text
@@ -137,7 +137,7 @@ export const LittleBoySvg: React.FC<LittleBoySvgProps> = React.memo(({
           width={(caseLength - 2.8) * scale}
           height={0.7 * scale}
           fill="#334155"
-          stroke="#00d2ff"
+          stroke="#4f8fd6"
           strokeWidth="1.5"
         />
         <rect

@@ -79,6 +79,9 @@ export async function saveExportFile(options: SaveExportOptions): Promise<SaveRe
  * Checks whether the native Typst CLI is installed and discoverable on the host system.
  */
 export async function isTypstAvailable(): Promise<boolean> {
+  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) {
+    return false;
+  }
   try {
     return await invoke<boolean>('check_typst_available');
   } catch (err) {
@@ -102,12 +105,15 @@ export async function compileTypstToPdf(typstSource: string): Promise<Uint8Array
  * or falls back to window.open / window.print() in non-Tauri environments.
  */
 export async function openStandalonePrintWindow(htmlContent: string, title: string = 'Print Document'): Promise<void> {
-  try {
-    // 1. Primary path: Native Rust system print bridge (bypasses WKWebView restrictions completely)
-    await invoke<string>('trigger_system_print', { htmlContent, title });
-    return;
-  } catch (tauriErr) {
-    console.warn('Native trigger_system_print failed or running in web mode, falling back to browser window:', tauriErr);
+  const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  if (isTauri) {
+    try {
+      // 1. Primary path: Native Rust system print bridge (bypasses WKWebView restrictions completely)
+      await invoke<string>('trigger_system_print', { htmlContent, title });
+      return;
+    } catch (tauriErr) {
+      console.warn('Native trigger_system_print failed, falling back to browser window:', tauriErr);
+    }
   }
 
   // 2. Fallback for plain browser / Vite preview environments

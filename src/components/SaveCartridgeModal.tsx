@@ -119,7 +119,7 @@ export const SaveCartridgeModal: React.FC<SaveCartridgeModalProps> = ({
           borderRadius: '10px',
           width: '520px',
           maxWidth: '100%',
-          boxShadow: '0 16px 48px rgba(0, 0, 0, 0.8), 0 0 24px rgba(0, 210, 255, 0.25)',
+          boxShadow: '0 16px 48px rgba(0, 0, 0, 0.8)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -143,11 +143,11 @@ export const SaveCartridgeModal: React.FC<SaveCartridgeModalProps> = ({
                 width: '32px',
                 height: '32px',
                 borderRadius: '6px',
-                background: 'rgba(0, 210, 255, 0.15)',
+                background: 'rgba(79, 143, 214, 0.15)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '1px solid rgba(0, 210, 255, 0.3)',
+                border: '1px solid rgba(79, 143, 214, 0.3)',
               }}
             >
               <BookmarkPlus size={18} color="var(--cad-cyan)" />
@@ -467,7 +467,7 @@ export const SaveCartridgeModal: React.FC<SaveCartridgeModalProps> = ({
             style={{
               background: 'var(--cad-cyan)',
               border: 'none',
-              color: '#0a0d13',
+              color: '#111317',
               borderRadius: '6px',
               padding: '8px 16px',
               fontSize: '12px',
@@ -476,7 +476,7 @@ export const SaveCartridgeModal: React.FC<SaveCartridgeModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              boxShadow: '0 0 12px rgba(0, 210, 255, 0.4)',
+              boxShadow: 'none',
             }}
           >
             <Check size={15} />

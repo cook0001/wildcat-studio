@@ -212,6 +212,24 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
     setPopoverPos(null);
   }, [editingDim.initialSnapshot]);
 
+  // Keep displayed value synchronized when toggling imperial/metric while popover is open
+  const prevMetricRef = useRef<boolean>(isMetric);
+  useEffect(() => {
+    if (prevMetricRef.current === isMetric) return;
+    prevMetricRef.current = isMetric;
+    if (editingDim.isAngle) return;
+    const rawInches = Number(cartridge[editingDim.key] ?? editingDim.initialValInches);
+    if (!Number.isFinite(rawInches)) return;
+    const converted = isMetric ? +(rawInches * 25.4).toFixed(3) : +rawInches.toFixed(4);
+    setEditingDim((prev) => {
+      if (!prev || prev.isAngle) return prev;
+      const convertedHistory = prev.history.map((v) =>
+        isMetric ? +(v * 25.4).toFixed(3) : +(v / 25.4).toFixed(4)
+      );
+      return { ...prev, displayVal: converted, draftValue: undefined, history: convertedHistory };
+    });
+  }, [isMetric, cartridge, editingDim.isAngle, editingDim.key, editingDim.initialValInches, setEditingDim]);
+
   const popoverWidth = editingDim.key === 'bullet_diameter' ? 420 : 350;
   const maxAvailableHeight = Math.max(300, window.innerHeight - 65);
   const popoverHeight = Math.min(editingDim.key === 'bullet_diameter' ? 560 : 480, maxAvailableHeight);
@@ -303,7 +321,18 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
         } else {
           updated.shoulder_angle = 0.0;
         }
-      } else if (editingDim.key === 'shoulder_start_diameter' || editingDim.key === 'neck_diameter_base') {
+      } else if (
+        editingDim.key === 'shoulder_start_diameter' ||
+        editingDim.key === 'neck_diameter_base' ||
+        editingDim.key === 'neck_diameter_mouth'
+      ) {
+        if (editingDim.key === 'neck_diameter_mouth') {
+          const taper = Math.max(
+            0,
+            (cartridge.neck_diameter_base || cartridge.neck_diameter_mouth) - cartridge.neck_diameter_mouth
+          );
+          updated.neck_diameter_base = +(inches + taper).toFixed(4);
+        }
         if (updated.shoulder_angle > 0.5) {
           const neckBase = updated.neck_diameter_base || updated.neck_diameter_mouth;
           const dr = (updated.shoulder_start_diameter - neckBase) / 2.0;
@@ -317,18 +346,47 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
           const delta = inches - (cartridge.body_length || inches);
           updated.case_length = Math.max(0.600, +(cartridge.case_length + delta).toFixed(4));
           updated.coal = Math.max(updated.case_length + 0.100, +(cartridge.coal + delta).toFixed(4));
+          updated.seating_depth = +Math.max(0, updated.case_length + updated.bullet_length - updated.coal).toFixed(4);
         }
       } else if (editingDim.key === 'bullet_diameter') {
+        const caliberChanged = Math.abs(inches - cartridge.bullet_diameter) > 0.003;
         if (preserveNeckWallOnBulletChange) {
           const wallT = cartridge.neck_wall_thickness || 0.015;
           const newMouth = +(inches + 2 * wallT).toFixed(4);
+          const taper = Math.max(
+            0,
+            (cartridge.neck_diameter_base || cartridge.neck_diameter_mouth) - cartridge.neck_diameter_mouth
+          );
+          const newNeckBase = +(newMouth + taper).toFixed(4);
           updated.neck_diameter_mouth = newMouth;
-          updated.neck_diameter_base = newMouth;
+          updated.neck_diameter_base = newNeckBase;
+          if (!isStraightWall(cartridge)) {
+            updated.shoulder_start_diameter = Math.max(cartridge.shoulder_start_diameter, newNeckBase + 0.020);
+            const dr = (updated.shoulder_start_diameter - newNeckBase) / 2.0;
+            if (updated.shoulder_angle > 0.5 && dr > 0.001) {
+              updated.shoulder_length = +(dr / Math.tan((updated.shoulder_angle * Math.PI) / 180)).toFixed(4);
+            }
+          }
+        }
+        if (caliberChanged) {
+          updated.bullet_profile = undefined;
+          updated.bore_diameter = undefined;
+          updated.groove_diameter = undefined;
+          updated.freebore_length = undefined;
+          updated.chamber_overrides = undefined;
         }
       } else if (editingDim.key === 'case_length') {
+        const maxCoal = inches + updated.bullet_length;
         if (updated.coal < inches + 0.100) {
-          updated.coal = +(inches + 0.350).toFixed(4);
+          updated.coal = +(inches + Math.min(0.350, updated.bullet_length * 0.7)).toFixed(4);
+        } else if (updated.coal > maxCoal) {
+          updated.coal = +maxCoal.toFixed(4);
         }
+        updated.seating_depth = +Math.max(0, maxCoal - updated.coal).toFixed(4);
+      } else if (editingDim.key === 'coal') {
+        updated.seating_depth = +Math.max(0, updated.case_length + updated.bullet_length - updated.coal).toFixed(4);
+      } else if (editingDim.key === 'seating_depth') {
+        updated.coal = +Math.max(updated.case_length, updated.case_length + updated.bullet_length - updated.seating_depth).toFixed(4);
       }
 
       onUpdateCartridge(updated);
@@ -368,22 +426,26 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
+        e.stopPropagation();
         handleUndoDimStep();
       } else if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         handleRevertAndClose();
       } else if (e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON') {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [handleRevertAndClose, handleUndoDimStep, onClose]);
 
   const handleApplyBulletPreset = (bullet: BulletOption) => {
     if (!onUpdateCartridge) return;
     const inches = bullet.caliber_inches;
+    const caliberChanged = Math.abs(inches - cartridge.bullet_diameter) > 0.003;
     const seatDepth =
       applyBulletSeatingDepth && bullet.recommended_seating_depth
         ? bullet.recommended_seating_depth
@@ -397,12 +459,33 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
       bullet_length: bullet.length_inches,
       seating_depth: seatDepth,
       coal: newCoal,
+      bullet_profile: undefined,
+      ...(caliberChanged
+        ? {
+            bore_diameter: undefined,
+            groove_diameter: undefined,
+            freebore_length: undefined,
+            chamber_overrides: undefined,
+          }
+        : {}),
     };
     if (preserveNeckWallOnBulletChange) {
       const wallT = cartridge.neck_wall_thickness || 0.015;
       const newMouth = +(inches + 2 * wallT).toFixed(4);
+      const taper = Math.max(
+        0,
+        (cartridge.neck_diameter_base || cartridge.neck_diameter_mouth) - cartridge.neck_diameter_mouth
+      );
+      const newNeckBase = +(newMouth + taper).toFixed(4);
       updated.neck_diameter_mouth = newMouth;
-      updated.neck_diameter_base = newMouth;
+      updated.neck_diameter_base = newNeckBase;
+      if (!isStraightWall(cartridge)) {
+        updated.shoulder_start_diameter = Math.max(cartridge.shoulder_start_diameter, newNeckBase + 0.020);
+        const dr = (updated.shoulder_start_diameter - newNeckBase) / 2.0;
+        if (updated.shoulder_angle > 0.5 && dr > 0.001) {
+          updated.shoulder_length = +(dr / Math.tan((updated.shoulder_angle * Math.PI) / 180)).toFixed(4);
+        }
+      }
     }
     onUpdateCartridge(updated);
     setAppliedBulletId(bullet.id);
@@ -556,8 +639,8 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
         borderRadius: '8px',
         padding: '10px 12px',
         boxShadow: isDraggingPopover
-          ? '0 16px 48px rgba(0, 0, 0, 0.95), 0 0 28px rgba(0, 210, 255, 0.55)'
-          : '0 10px 36px rgba(0, 0, 0, 0.85), 0 0 20px rgba(0, 210, 255, 0.3)',
+          ? '0 16px 48px rgba(0, 0, 0, 0.95)'
+          : '0 10px 36px rgba(0, 0, 0, 0.85)',
         width: `${popoverWidth}px`,
         maxHeight: `${maxAvailableHeight}px`,
         boxSizing: 'border-box',
@@ -577,7 +660,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
           cursor: isDraggingPopover ? 'grabbing' : 'grab',
           paddingBottom: '6px',
           marginBottom: '6px',
-          borderBottom: '1px solid rgba(0, 210, 255, 0.22)',
+          borderBottom: '1px solid rgba(79, 143, 214, 0.22)',
           userSelect: 'none',
           flexShrink: 0,
         }}
@@ -603,9 +686,9 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
               fontWeight: 700,
               padding: '1px 5px',
               borderRadius: '3px',
-              background: 'rgba(0, 210, 255, 0.12)',
+              background: 'rgba(79, 143, 214, 0.12)',
               color: 'var(--cad-cyan)',
-              border: '1px solid rgba(0, 210, 255, 0.3)',
+              border: '1px solid rgba(79, 143, 214, 0.3)',
               flexShrink: 0,
             }}
           >
@@ -699,7 +782,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
               onClick={() => handleApplyDimChange(tolInfo.minVal)}
               title={`Jump to Minimum Material Condition (LMC) [${tolInfo.minVal}${editingDim.isAngle ? '°' : isMetric ? 'mm' : '"'}]`}
               style={{
-                background: Math.abs(editingDim.displayVal - tolInfo.minVal) < 0.0001 ? 'rgba(0, 210, 255, 0.25)' : 'rgba(255, 255, 255, 0.04)',
+                background: Math.abs(editingDim.displayVal - tolInfo.minVal) < 0.0001 ? 'rgba(79, 143, 214, 0.25)' : 'rgba(255, 255, 255, 0.04)',
                 border: `1px solid ${Math.abs(editingDim.displayVal - tolInfo.minVal) < 0.0001 ? 'var(--cad-cyan)' : 'rgba(255, 255, 255, 0.1)'}`,
                 color: Math.abs(editingDim.displayVal - tolInfo.minVal) < 0.0001 ? '#fff' : 'var(--text-secondary)',
                 borderRadius: '4px',
@@ -719,7 +802,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
               onClick={() => handleApplyDimChange(tolInfo.nominal)}
               title={`Jump to Blueprint Nominal Reference Spec [${tolInfo.nominal}${editingDim.isAngle ? '°' : isMetric ? 'mm' : '"'}]`}
               style={{
-                background: Math.abs(editingDim.displayVal - tolInfo.nominal) < 0.0001 ? 'rgba(0, 210, 255, 0.25)' : 'rgba(255, 255, 255, 0.04)',
+                background: Math.abs(editingDim.displayVal - tolInfo.nominal) < 0.0001 ? 'rgba(79, 143, 214, 0.25)' : 'rgba(255, 255, 255, 0.04)',
                 border: `1px solid ${Math.abs(editingDim.displayVal - tolInfo.nominal) < 0.0001 ? 'var(--cad-cyan)' : 'rgba(255, 255, 255, 0.1)'}`,
                 color: Math.abs(editingDim.displayVal - tolInfo.nominal) < 0.0001 ? '#fff' : 'var(--text-secondary)',
                 borderRadius: '4px',
@@ -739,7 +822,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
               onClick={() => handleApplyDimChange(tolInfo.maxVal)}
               title={`Jump to Maximum Material Condition (MMC) [${tolInfo.maxVal}${editingDim.isAngle ? '°' : isMetric ? 'mm' : '"'}]`}
               style={{
-                background: Math.abs(editingDim.displayVal - tolInfo.maxVal) < 0.0001 ? 'rgba(0, 210, 255, 0.25)' : 'rgba(255, 255, 255, 0.04)',
+                background: Math.abs(editingDim.displayVal - tolInfo.maxVal) < 0.0001 ? 'rgba(79, 143, 214, 0.25)' : 'rgba(255, 255, 255, 0.04)',
                 border: `1px solid ${Math.abs(editingDim.displayVal - tolInfo.maxVal) < 0.0001 ? 'var(--cad-cyan)' : 'rgba(255, 255, 255, 0.1)'}`,
                 color: Math.abs(editingDim.displayVal - tolInfo.maxVal) < 0.0001 ? '#fff' : 'var(--text-secondary)',
                 borderRadius: '4px',
@@ -767,8 +850,8 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
                 }}
                 title="Nudge Up (Arrow Up)"
                 style={{
-                  background: 'rgba(0, 210, 255, 0.1)',
-                  border: '1px solid rgba(0, 210, 255, 0.3)',
+                  background: 'rgba(79, 143, 214, 0.1)',
+                  border: '1px solid rgba(79, 143, 214, 0.3)',
                   color: 'var(--cad-cyan)',
                   borderRadius: '3px',
                   padding: '1px 4px',
@@ -788,8 +871,8 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
                 }}
                 title="Nudge Down (Arrow Down)"
                 style={{
-                  background: 'rgba(0, 210, 255, 0.1)',
-                  border: '1px solid rgba(0, 210, 255, 0.3)',
+                  background: 'rgba(79, 143, 214, 0.1)',
+                  border: '1px solid rgba(79, 143, 214, 0.3)',
                   color: 'var(--cad-cyan)',
                   borderRadius: '3px',
                   padding: '1px 4px',
@@ -827,7 +910,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
                 background: '#070a10',
                 border: '1.5px solid var(--cad-cyan)',
                 borderRadius: '4px',
-                color: '#00f0ff',
+                color: '#4f8fd6',
                 fontFamily: 'var(--font-mono)',
                 fontSize: '15px',
                 fontWeight: 700,
@@ -850,7 +933,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
               style={{
                 flexShrink: 0,
                 whiteSpace: 'nowrap',
-                background: editingDim.history.length > 1 ? 'rgba(0, 210, 255, 0.15)' : 'var(--bg-tertiary)',
+                background: editingDim.history.length > 1 ? 'rgba(79, 143, 214, 0.15)' : 'var(--bg-tertiary)',
                 border: `1px solid ${editingDim.history.length > 1 ? 'var(--cad-cyan)' : 'var(--border-color)'}`,
                 color: editingDim.history.length > 1 ? 'var(--cad-cyan)' : 'var(--text-muted)',
                 borderRadius: '4px',
@@ -972,8 +1055,8 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
 
         <div
           style={{
-            background: 'rgba(0, 210, 255, 0.04)',
-            border: '1px solid rgba(0, 210, 255, 0.18)',
+            background: 'rgba(79, 143, 214, 0.04)',
+            border: '1px solid rgba(79, 143, 214, 0.18)',
             borderRadius: '5px',
             padding: '6px 8px',
             display: 'flex',
@@ -1090,7 +1173,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
                 type="button"
                 onClick={() => setLockCaseLengthOnBodyChange((prev) => !prev)}
                 style={{
-                  background: lockCaseLengthOnBodyChange ? 'rgba(0, 210, 255, 0.15)' : 'rgba(240, 136, 62, 0.15)',
+                  background: lockCaseLengthOnBodyChange ? 'rgba(79, 143, 214, 0.15)' : 'rgba(240, 136, 62, 0.15)',
                   border: `1px solid ${lockCaseLengthOnBodyChange ? 'var(--cad-cyan)' : 'var(--cad-copper)'}`,
                   color: lockCaseLengthOnBodyChange ? 'var(--cad-cyan)' : 'var(--cad-copper)',
                   borderRadius: '3px',
@@ -1283,14 +1366,14 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
                 {activeBullet && (
                   <div
                     style={{
-                      background: 'rgba(0, 210, 255, 0.12)',
-                      border: '1px solid rgba(0, 210, 255, 0.45)',
+                      background: 'rgba(79, 143, 214, 0.12)',
+                      border: '1px solid rgba(79, 143, 214, 0.45)',
                       borderRadius: '4px',
                       padding: '4px 6px',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '2px',
-                      boxShadow: '0 0 10px rgba(0, 210, 255, 0.12)',
+                      boxShadow: 'none',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1334,7 +1417,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
                           key={bullet.id}
                           onClick={() => handleApplyBulletPreset(bullet)}
                           style={{
-                            background: isCurrentBullet ? 'rgba(0, 210, 255, 0.18)' : 'rgba(255, 255, 255, 0.03)',
+                            background: isCurrentBullet ? 'rgba(79, 143, 214, 0.18)' : 'rgba(255, 255, 255, 0.03)',
                             border: `1px solid ${isCurrentBullet ? 'var(--cad-cyan)' : 'rgba(255, 255, 255, 0.08)'}`,
                             borderRadius: '4px',
                             padding: '4px 6px',
@@ -1356,7 +1439,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
                                 borderRadius: '3px',
                                 background:
                                   bullet.category.includes('Match') || bullet.category.includes('ELD')
-                                    ? 'rgba(0, 210, 255, 0.2)'
+                                    ? 'rgba(79, 143, 214, 0.2)'
                                     : bullet.category.includes('Copper')
                                     ? 'rgba(240, 136, 62, 0.2)'
                                     : 'rgba(255, 255, 255, 0.08)',
@@ -1439,8 +1522,8 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
           editingDim.key === 'shoulder_length') && (
           <div
             style={{
-              background: 'rgba(0, 210, 255, 0.05)',
-              border: '1px solid rgba(0, 210, 255, 0.18)',
+              background: 'rgba(79, 143, 214, 0.05)',
+              border: '1px solid rgba(79, 143, 214, 0.18)',
               borderRadius: '4px',
               padding: '5px 7px',
               display: 'flex',
@@ -1629,8 +1712,8 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
             style={{
               flex: 1,
               minWidth: 0,
-              background: isDifferentFromInitial ? 'rgba(0, 210, 255, 0.1)' : 'transparent',
-              border: `1px solid ${isDifferentFromInitial ? 'rgba(0, 210, 255, 0.3)' : 'rgba(255, 255, 255, 0.08)'}`,
+              background: isDifferentFromInitial ? 'rgba(79, 143, 214, 0.1)' : 'transparent',
+              border: `1px solid ${isDifferentFromInitial ? 'rgba(79, 143, 214, 0.3)' : 'rgba(255, 255, 255, 0.08)'}`,
               color: isDifferentFromInitial ? 'var(--cad-cyan)' : 'var(--text-muted)',
               borderRadius: '4px',
               padding: '4px 6px',
@@ -1707,7 +1790,7 @@ export const DimensionEditorPopover: React.FC<DimensionEditorPopoverProps> = ({
             style={{
               background: 'var(--cad-cyan)',
               border: 'none',
-              color: '#0a0d13',
+              color: '#111317',
               borderRadius: '4px',
               padding: '4px 16px',
               fontSize: '11px',

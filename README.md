@@ -1,81 +1,60 @@
 # Wildcat Studio
 
-![Version](https://img.shields.io/badge/version-1.1.1-blue.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
-![Tauri](https://img.shields.io/badge/tauri-v2-24C8DB.svg)
-[![Website](https://img.shields.io/badge/website-wildcat.armstrader.store-06b6d4.svg)](https://wildcat.armstrader.store/)
+Desktop cartridge CAD, chamber reamer specification, and internal volumetrics suite built with Tauri 2, Rust, React 19, TypeScript, and Three.js.
 
-Desktop cartridge CAD, chamber reamer specification, and internal ballistics volumetrics suite built with **Tauri 2**, **Rust**, **React 19**, **TypeScript**, and **Three.js**.
+This repository is the public home for source code, signed release builds, and the documentation site at [wildcat.armstrader.store](https://wildcat.armstrader.store/).
 
-This repository ([`cook0001/wildcat-studio`](https://github.com/cook0001/wildcat-studio)) is the single public home for source code, signed release builds, and the project website ([wildcat.armstrader.store](https://wildcat.armstrader.store/)).
+## Downloads and Signing
 
----
+Installers for macOS (Universal: Apple Silicon and Intel), Windows (x64 and ARM64), and Linux (x64 and ARM64: AppImage, `.deb`, `.rpm`) are published on [GitHub Releases](https://github.com/cook0001/wildcat-studio/releases) alongside `SHA256SUMS.txt`.
 
-## Downloads & Built-In Auto-Updater
+- In-app updates check `latest.json` via `@tauri-apps/plugin-updater`, verify payloads against the bundled Minisign public key, and relaunch natively.
+- macOS builds use Hardened Runtime (`minimumSystemVersion: "10.15"`, bundle identifier `com.wildcatstudio.desktop`). Release CI signs with `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, and `APPLE_SIGNING_IDENTITY`, and notarizes via App Store Connect API (`APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8`) or Apple ID (`APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`). If `APPLE_CERTIFICATE` is omitted, CI falls back to ad-hoc signing.
+- Linux releases sign `.rpm` package headers with `rpmsign`, publish detached `.asc` signatures for Linux packages and `SHA256SUMS.txt`, and attach the release public key (`wildcat-studio-signing-key.asc`) when `GPG_PRIVATE_KEY` (or `LAUNCHPAD_GPG_KEY`) is configured in GitHub Actions secrets.
 
-Installers for **macOS (Universal: Apple Silicon & Intel)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64: AppImage / deb / rpm)** are published on the [GitHub Releases](https://github.com/cook0001/wildcat-studio/releases) page alongside `SHA256SUMS.txt`.
+## Architecture
 
-- **Auto-Updater**: Release builds check [`latest.json`](https://github.com/cook0001/wildcat-studio/releases/latest/download/latest.json) via `@tauri-apps/plugin-updater`, download platform updates with progress feedback, verify signatures against the bundled Minisign public key, and relaunch natively (`restart_app`).
-- **Signing & Notarization**:
-  - **Updater payload signing**: Controlled by `bundle.createUpdaterArtifacts: true` in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json) and `TAURI_SIGNING_PRIVATE_KEY` (with optional `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) during builds and [`.github/workflows/release.yml`](.github/workflows/release.yml).
-  - **macOS Developer ID signing & notarization**: Configured with `"hardenedRuntime": true` and `"minimumSystemVersion": "10.15"`. CI signs with `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, and `APPLE_SIGNING_IDENTITY`, and notarizes via App Store Connect API (`APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8`). If `APPLE_CERTIFICATE` is omitted, CI falls back to ad-hoc signing (`-`).
+- `src/engine/`: Shared TypeScript geometry and ballistics library covering 1,000-slice composite Simpson volumetric integration, SAAMI/C.I.P. datum headspace and chamber clearance analysis, barrel setback solving, Miller gyroscopic stability and spin drift, beveled extractor grooves, belted case geometry, and parametric projectile profiles (spitzer, tangent, secant, hybrid, round-nose, flat-nose, heeled rimfire, hollow-point cavities, polymer tips, cannelures, and driving bands).
+- `src/components/`: Interactive 2D SVG blueprint and cutaway canvas with direct dimension editing, 1:1 physical screen calibration, Three.js PBR 3D viewport with longitudinal cutaway and binary STL export, and print-ready shop drawing sheets.
+- `src/data/`: 396 cartridge presets across 11 categories and factory projectile library.
+- `src-tauri/`: Tauri 2 Rust host handling async Typst PDF generation, OS print/preview bridges, native file dialogs, desktop document associations, and Minisign-verified auto-updates.
 
----
+Supported interchange formats include `.wildcat` / `.wcs`, Gordon's Reloading Tool `.grtload`, QuickLOAD `.vol` / `.bul` / `.qdf`, LoadBench `.loadbench` / `.ldb`, RangeStudio `.rsb`, AutoCAD `.dxf`, and binary `.stl`.
 
-## Architecture & Capabilities
-
-- **Frontend (`src/`)**: React 19, TypeScript, interactive SVG 2D blueprint/cutaway drafting canvas with direct dimension editing, Three.js 3D solid lathe viewport with cutaway & binary STL export, Miller twist stability, case forming, chamber setback, headspace gauge, and cartridge comparison tools.
-- **Rust Backend (`src-tauri/`)**: Tauri 2 desktop runtime, 1,000-slice composite Simpson volumetric integrator, chamber reamer clearance solver, rechamber setback analyzer, AutoCAD `.dxf` and QuickLOAD `.vol` generators, Typst PDF / native OS print bridges, and macOS/desktop document associations.
-- **File Interchange**: `.wildcat` / `.wcs`, QuickLOAD `.vol` / `.qdf`, LoadBench `.loadbench`, RangeStudio `.rsb`, AutoCAD `.dxf`, and binary `.stl` meshes.
-
----
-
-## Local Development & Verification
+## Local Development and Verification
 
 ```bash
-# Install frontend dependencies
 npm ci
-
-# Run desktop development app
 npm run tauri dev
+```
 
-# Frontend typecheck and production bundle
-npm run typecheck
-npm run build
+Run the full pre-flight check suite (version sync, TypeScript, Vitest, Vite build, `cargo check`, `cargo clippy -D warnings`, `cargo test`, and CSS vendor prefix checks):
 
-# Rust backend checks and unit tests
-cargo check --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
-cargo test --manifest-path src-tauri/Cargo.toml
-
-# Full pre-flight verification script
+```bash
 npm run verify
 ```
 
-To create signed local release bundles with updater artifacts, set `TAURI_SIGNING_PRIVATE_KEY` (generated via `npx tauri signer generate`) in your environment before running `npm run tauri build`.
+To create local signed updater bundles, set `TAURI_SIGNING_PRIVATE_KEY` (generated via `npx tauri signer generate`) before running `npm run tauri build`.
 
----
+To build and verify a Developer ID codesigned macOS bundle locally using your installed Keychain certificate (and optional notarization environment variables):
 
-## Security Policy & Checksums
+```bash
+npm run build:macos:signed
+```
 
-- See [SECURITY.md](SECURITY.md) for vulnerability disclosure guidelines and binary hash verification.
-- Official release checksums are attached to every release in `SHA256SUMS.txt`.
+## Security and Verification
 
----
+See [SECURITY.md](SECURITY.md) for vulnerability disclosure instructions and SHA-256, Apple Developer ID, Minisign, and Linux GPG verification commands.
 
-## Reloading & Tooling Safety Disclaimer
+## Reloading and Tooling Safety Notice
 
-All dimensions, water capacity calculations, forming notes, and predicted pressures or trajectories are mathematical approximations intended strictly for drafting, chamber comparison, and reference. Always verify chamber headspace with physical GO / NO-GO / FIELD gauges and consult published reloading manuals before chambering barrels or assembling live ammunition.
-
----
+All dimensions, water capacity calculations, forming notes, and predicted pressures or trajectories are mathematical approximations for drafting, chamber comparison, and reference. Always verify chamber headspace with physical GO, NO-GO, and FIELD gauges and consult published reloading manuals before chambering barrels or assembling live ammunition.
 
 ## Related Projects
 
-- **[ArmsTrader (armstrader.store)](https://armstrader.store)** — Web utilities suite for firearm owners.
-- **[ArmoryVault](https://github.com/cook0001/armoryvault)** — Desktop firearm inventory, compliance & vault logistics suite.
-- **[LoadBench Studio](https://armstrader.store/loadbench)** & **[RangeStudio](https://armstrader.store/rangestudio)** — Companion interior/exterior ballistics tools.
-
----
+- [ArmsTrader](https://armstrader.store) — Web utilities suite for firearm owners.
+- [ArmoryVault](https://github.com/cook0001/armoryvault) — Desktop firearm inventory, compliance, and vault management.
+- [LoadBench Studio](https://armstrader.store/loadbench) and [RangeStudio](https://armstrader.store/rangestudio) — Companion interior and exterior ballistics tools.
 
 ## License
 

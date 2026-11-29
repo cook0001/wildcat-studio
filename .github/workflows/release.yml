@@ -1,10 +1,13 @@
 name: Release
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag (optional, defaults to v<package.json.version>, e.g. v1.1.0)'
+        description: 'Release tag (optional, defaults to v<package.json.version>, e.g. v1.2.0)'
         required: false
         type: string
 
@@ -14,7 +17,7 @@ concurrency:
 
 jobs:
   pre-release-qc:
-    name: Fast Pre-Release Gate (Cost Guard)
+    name: Pre-Release Verification Gate
     runs-on: ubuntu-latest
     outputs:
       release_tag: ${{ steps.resolve_tag.outputs.release_tag }}
@@ -28,21 +31,40 @@ jobs:
           node-version: 22
           cache: 'npm'
 
-      - name: Resolve Release Tag
+      - name: Resolve and Validate Release Tag
         id: resolve_tag
         shell: bash
         run: |
-          TAG="${{ inputs.release_tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="v$(node -p "require('./package.json').version")"
+          PKG_VER=$(node -p "require('./package.json').version")
+          TAURI_VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          CARGO_VER=$(grep -E '^version\s*=' src-tauri/Cargo.toml | head -1 | tr -d ' "' | cut -d= -f2)
+          if [ "$PKG_VER" != "$TAURI_VER" ] || [ "$PKG_VER" != "$CARGO_VER" ]; then
+            echo "::error::Version mismatch: package.json=$PKG_VER tauri.conf.json=$TAURI_VER Cargo.toml=$CARGO_VER"
+            exit 1
+          fi
+
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${{ github.ref_name }}"
+            if [ "$TAG" != "v$PKG_VER" ]; then
+              echo "::error::Tag $TAG does not match package version v$PKG_VER"
+              exit 1
+            fi
+          else
+            TAG="${{ inputs.release_tag }}"
+            if [ -z "$TAG" ]; then
+              TAG="v$PKG_VER"
+            fi
           fi
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         run: npm ci
 
-      - name: TypeScript Typecheck Verification
+      - name: TypeScript Typecheck
         run: npm run typecheck
+
+      - name: Calculation Engine & Preset Unit Tests
+        run: npm test
 
       - name: Production Bundle Verification
         run: npm run build
@@ -70,10 +92,10 @@ jobs:
       - name: Cargo Check
         run: cargo check --manifest-path src-tauri/Cargo.toml
 
-      - name: Cargo Clippy Linter
+      - name: Cargo Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
-      - name: Volumetric & Parser Unit Tests
+      - name: Rust Unit Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --verbose
 
   release:
@@ -146,8 +168,15 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           if [ -n "$APPLE_CERTIFICATE" ]; then
+            if [ -z "$APPLE_SIGNING_IDENTITY" ]; then
+              echo "::error::APPLE_CERTIFICATE is set, but APPLE_SIGNING_IDENTITY is missing."
+              exit 1
+            fi
             {
               echo "APPLE_CERTIFICATE<<EOF_APPLE_CERT"
               printf '%s\n' "$APPLE_CERTIFICATE"
@@ -155,10 +184,8 @@ jobs:
               echo "APPLE_CERTIFICATE_PASSWORD<<EOF_APPLE_CERT_PW"
               printf '%s\n' "$APPLE_CERTIFICATE_PASSWORD"
               echo "EOF_APPLE_CERT_PW"
+              echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"
             } >> "$GITHUB_ENV"
-            if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
-              echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
-            fi
             if [ -n "$APPLE_API_KEY" ] && [ -n "$APPLE_API_ISSUER" ] && [ -n "$APPLE_API_KEY_P8" ]; then
               KEY_PATH="${RUNNER_TEMP}/AuthKey_${APPLE_API_KEY}.p8"
               if printf '%s' "$APPLE_API_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then
@@ -170,7 +197,18 @@ jobs:
               echo "APPLE_API_KEY=$APPLE_API_KEY" >> "$GITHUB_ENV"
               echo "APPLE_API_ISSUER=$APPLE_API_ISSUER" >> "$GITHUB_ENV"
               echo "APPLE_API_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+              echo "MACOS_NOTARIZE_ENABLED=true" >> "$GITHUB_ENV"
               echo "Configured macOS Developer ID signing with App Store Connect API notarization."
+            elif [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+              {
+                echo "APPLE_ID=$APPLE_ID"
+                echo "APPLE_PASSWORD<<EOF_APPLE_APP_PW"
+                printf '%s\n' "$APPLE_PASSWORD"
+                echo "EOF_APPLE_APP_PW"
+                echo "APPLE_TEAM_ID=$APPLE_TEAM_ID"
+                echo "MACOS_NOTARIZE_ENABLED=true"
+              } >> "$GITHUB_ENV"
+              echo "Configured macOS Developer ID signing with Apple ID notarization."
             else
               echo "Configured macOS Developer ID signing (notarization secrets not set)."
             fi
@@ -195,12 +233,27 @@ jobs:
           uploadUpdaterJson: false
           args: ${{ matrix.args }}
 
+      - name: Verify macOS Code Signature
+        if: runner.os == 'macOS'
+        run: |
+          APP_PATH=$(find src-tauri/target -path "*/bundle/macos/*.app" -maxdepth 5 | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::Built .app bundle not found under src-tauri/target"
+            exit 1
+          fi
+          echo "Verifying code signature for: $APP_PATH"
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          codesign -dv --verbose=4 "$APP_PATH" 2>&1
+          if [ "${MACOS_NOTARIZE_ENABLED:-false}" = "true" ]; then
+            spctl --assess --type execute -vv "$APP_PATH"
+          fi
+
       - name: Cleanup macOS API Key
         if: always() && runner.os == 'macOS' && env.APPLE_API_KEY_PATH != ''
         run: rm -f "$APPLE_API_KEY_PATH"
 
-  generate-checksums:
-    name: Generate Updater Manifest & SHA256 Checksums
+  sign-and-finalize:
+    name: Linux GPG Sign, Updater Manifest & SHA256 Checksums
     needs: [pre-release-qc, release]
     permissions:
       contents: write
@@ -214,35 +267,147 @@ jobs:
         with:
           node-version: 22
 
-      - name: Download Release Assets, Build latest.json & Compute SHA256
+      - name: Install Linux GPG & RPM Signing Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gnupg rpm
+
+      - name: Download Assets, GPG-Sign Linux Packages, Generate Manifest & Checksums
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ needs.pre-release-qc.outputs.release_tag }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          LAUNCHPAD_GPG_KEY: ${{ secrets.LAUNCHPAD_GPG_KEY }}
+          LAUNCHPAD_GPG_PASSPHRASE: ${{ secrets.LAUNCHPAD_GPG_PASSPHRASE }}
         run: |
+          set -euo pipefail
           mkdir -p release-assets
           gh release download "$TAG_NAME" --dir release-assets
-          rm -f release-assets/latest.json release-assets/SHA256SUMS.txt
+          rm -f release-assets/latest.json \
+                release-assets/SHA256SUMS.txt \
+                release-assets/SHA256SUMS.txt.asc \
+                release-assets/wildcat-studio-signing-key.asc \
+                release-assets/*.asc
+
           VER="${TAG_NAME#v}"
           awk -v ver="$VER" '$0 ~ "^## \\[?" ver "(\\]|$| )"{p=1; next} /^## /{if(p) exit} p' CHANGELOG.md > release_notes.txt || true
           if [ -z "$(tr -d '[:space:]' < release_notes.txt 2>/dev/null)" ]; then
             echo "Standalone multi-platform installers for macOS (Universal), Windows (x64 & ARM64), and Linux (x64 & ARM64)." > release_notes.txt
           fi
+
           node scripts/generate-updater-manifest.mjs release-assets "${{ github.repository }}" "$TAG_NAME" release_notes.txt latest.json
+
+          RAW_GPG_KEY="${GPG_PRIVATE_KEY:-${LAUNCHPAD_GPG_KEY:-}}"
+          RAW_GPG_PASS="${GPG_PASSPHRASE:-${LAUNCHPAD_GPG_PASSPHRASE:-}}"
+          UPLOAD_FILES=("latest.json")
+
+          GNUPGHOME=""
+          PASS_FILE=""
+          cleanup_gpg() {
+            [ -n "${PASS_FILE:-}" ] && rm -f "$PASS_FILE"
+            [ -n "${GNUPGHOME:-}" ] && rm -rf "$GNUPGHOME"
+          }
+          trap cleanup_gpg EXIT
+
+          if [ -n "$RAW_GPG_KEY" ]; then
+            umask 077
+            GNUPGHOME=$(mktemp -d)
+            export GNUPGHOME
+            printf 'allow-loopback-pinentry\n' > "$GNUPGHOME/gpg-agent.conf"
+
+            if printf '%s' "$RAW_GPG_KEY" | grep -q "BEGIN PGP"; then
+              printf '%s\n' "$RAW_GPG_KEY" | gpg --batch --import
+            else
+              printf '%s' "$RAW_GPG_KEY" | base64 -d | gpg --batch --import
+            fi
+
+            KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')
+            if [ -z "$KEY_ID" ]; then
+              echo "::error::Failed to import GPG secret key."
+              exit 1
+            fi
+            echo "Imported GPG signing key: $KEY_ID"
+
+            PASS_FILE=$(mktemp)
+            printf '%s' "$RAW_GPG_PASS" > "$PASS_FILE"
+            GPG_SIGN_OPTS=(--batch --yes --pinentry-mode loopback --digest-algo SHA256 -u "$KEY_ID")
+            if [ -n "$RAW_GPG_PASS" ]; then
+              GPG_SIGN_OPTS+=(--passphrase-file "$PASS_FILE")
+            fi
+
+            gpg --armor --export "$KEY_ID" > wildcat-studio-signing-key.asc
+            UPLOAD_FILES+=("wildcat-studio-signing-key.asc")
+
+            # Sign RPM package headers in place and verify signatures before computing SHA256SUMS
+            shopt -s nullglob
+            RPM_FILES=(release-assets/*.rpm)
+            if [ "${#RPM_FILES[@]}" -gt 0 ]; then
+              RPM_GPG_CMD="gpg --batch --no-verbose --no-armor --pinentry-mode loopback --digest-algo SHA256 -u %{__gpg_name}"
+              if [ -n "$RAW_GPG_PASS" ]; then
+                RPM_GPG_CMD="$RPM_GPG_CMD --passphrase-file $PASS_FILE"
+              fi
+              RPM_GPG_CMD="$RPM_GPG_CMD -sbo %{__signature_filename} %{__plaintext_filename}"
+
+              RPM_DB_DIR=$(mktemp -d)
+              rpm --dbpath "$RPM_DB_DIR" --import wildcat-studio-signing-key.asc
+
+              for rpm_pkg in "${RPM_FILES[@]}"; do
+                echo "Signing RPM header: $rpm_pkg"
+                rpmsign --addsign \
+                  --define "_gpg_name $KEY_ID" \
+                  --define "__gpg_sign_cmd $RPM_GPG_CMD" \
+                  "$rpm_pkg"
+                rpm --dbpath "$RPM_DB_DIR" --checksig "$rpm_pkg"
+                UPLOAD_FILES+=("$rpm_pkg")
+              done
+              rm -rf "$RPM_DB_DIR"
+            fi
+
+            # Create and verify detached ASCII-armored signatures for Linux packages
+            LINUX_PKGS=(release-assets/*.AppImage release-assets/*.deb release-assets/*.rpm)
+            for pkg in "${LINUX_PKGS[@]}"; do
+              echo "Creating detached GPG signature: ${pkg}.asc"
+              gpg "${GPG_SIGN_OPTS[@]}" --armor --detach-sign --output "${pkg}.asc" "$pkg"
+              gpg --verify "${pkg}.asc" "$pkg"
+              UPLOAD_FILES+=("${pkg}.asc")
+            done
+            shopt -u nullglob
+          else
+            echo "Notice: Neither GPG_PRIVATE_KEY nor LAUNCHPAD_GPG_KEY is set; skipping Linux GPG signing."
+          fi
+
+          # Compute SHA256SUMS over final signed packages (excluding .asc signature files)
           (
             cd release-assets
-            if compgen -G "*.*" > /dev/null; then
-              sha256sum * > ../SHA256SUMS.txt
+            shopt -s nullglob
+            HASH_TARGETS=()
+            for f in *.*; do
+              case "$f" in
+                *.asc) continue ;;
+              esac
+              HASH_TARGETS+=("$f")
+            done
+            if [ "${#HASH_TARGETS[@]}" -gt 0 ]; then
+              sha256sum "${HASH_TARGETS[@]}" > ../SHA256SUMS.txt
             fi
           )
+
           if [ -s SHA256SUMS.txt ]; then
-            gh release upload "$TAG_NAME" latest.json SHA256SUMS.txt --clobber
+            UPLOAD_FILES+=("SHA256SUMS.txt")
+            if [ -n "$RAW_GPG_KEY" ]; then
+              gpg "${GPG_SIGN_OPTS[@]}" --armor --detach-sign --output SHA256SUMS.txt.asc SHA256SUMS.txt
+              gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+              UPLOAD_FILES+=("SHA256SUMS.txt.asc")
+            fi
+            gh release upload "$TAG_NAME" "${UPLOAD_FILES[@]}" --clobber
             gh release edit "$TAG_NAME" --notes-file release_notes.txt
-            echo "latest.json and SHA256SUMS.txt generated and attached to release."
+            echo "Uploaded manifest, checksums, and signatures to release $TAG_NAME."
           fi
 
   notify-store:
     name: Notify ArmsTrader Store
-    needs: [pre-release-qc, generate-checksums]
+    needs: [pre-release-qc, sign-and-finalize]
     runs-on: ubuntu-latest
     steps:
       - name: Trigger ArmsTrader Store Direct Sync
@@ -272,4 +437,3 @@ jobs:
             echo "Notice: Direct webhook keys not configured in repository secrets."
             echo "ArmsTrader Store autonomous background sync engine will detect and stream these new binaries to the server."
           fi
-

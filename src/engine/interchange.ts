@@ -1,11 +1,14 @@
 import {
+  BulletMaterial,
+  BulletOgiveType,
+  BulletProfile,
   CartridgeSpec,
   DimensionStandard,
   RimType,
   UnitSystem,
 } from '../types/cartridge';
 import { effectiveSeatingDepth, getBulletRadiusAt, resolveBulletProfile } from './bullet';
-import { calculateVolumetrics, getInnerRadiusAt, getOuterRadiusAt } from './caseGeometry';
+import { calculateVolumetrics, getCaseOuterSampleZ, getInnerRadiusAt, getOuterRadiusAt } from './caseGeometry';
 import { analyzeChamberCollision, getChamberRadiusAt, resolveChamberSpec } from './chamber';
 
 const IN_TO_MM = 25.4;
@@ -451,6 +454,70 @@ export function exportWildcatSpec(spec: CartridgeSpec): string {
   return JSON.stringify(payload, null, 2);
 }
 
+function finiteOr(val: unknown, fallback: number, min = 0): number {
+  const n = typeof val === 'number' ? val : typeof val === 'string' ? parseFloat(val) : NaN;
+  return Number.isFinite(n) && n >= min ? n : fallback;
+}
+
+function optionalFinite(val: unknown, min = 0): number | undefined {
+  const n = typeof val === 'number' ? val : typeof val === 'string' ? parseFloat(val) : NaN;
+  return Number.isFinite(n) && n >= min ? n : undefined;
+}
+
+function sanitizeCartridgeSpec(spec: CartridgeSpec): CartridgeSpec {
+  const bulletDia = finiteOr(spec.bullet_diameter, 0.308, 0.05);
+  const caseLen = finiteOr(spec.case_length, 2.0, 0.2);
+  const bulletLen = finiteOr(spec.bullet_length, bulletDia * 3.5, 0.05);
+  const webThickness = Math.min(caseLen * 0.45, finiteOr(spec.web_thickness, 0.18, 0.01));
+  const rimThickness = Math.min(caseLen * 0.4, finiteOr(spec.rim_thickness, 0.054, 0.005));
+  const neckWall = finiteOr(spec.neck_wall_thickness, 0.015, 0.003);
+  const neckMouth = finiteOr(spec.neck_diameter_mouth, bulletDia + 2 * neckWall, bulletDia);
+  const neckBase = finiteOr(spec.neck_diameter_base, neckMouth, neckMouth);
+  const baseDia = finiteOr(spec.base_diameter, Math.max(neckBase, bulletDia * 1.52), 0.1);
+  const rimDia = finiteOr(spec.rim_diameter, baseDia, 0.1);
+  const shStart = finiteOr(spec.shoulder_start_diameter, baseDia * 0.96, neckBase);
+  const bodyLen = Math.min(caseLen, finiteOr(spec.body_length, caseLen * 0.75, 0.05));
+  const shLen = Math.min(Math.max(0, caseLen - bodyLen), finiteOr(spec.shoulder_length, 0.12, 0));
+  const coal = finiteOr(spec.coal, caseLen + bulletLen * 0.7, caseLen * 0.5);
+  const seatDepth = finiteOr(spec.seating_depth, Math.max(0.05, caseLen + bulletLen - coal), 0);
+
+  return {
+    ...spec,
+    rim_diameter: rimDia,
+    rim_thickness: rimThickness,
+    extractor_diameter: finiteOr(spec.extractor_diameter, rimDia * 0.86, 0),
+    extractor_width: finiteOr(spec.extractor_width, 0.039, 0),
+    extractor_angle: finiteOr(spec.extractor_angle, 35, 0),
+    base_diameter: baseDia,
+    shoulder_start_diameter: shStart,
+    body_length: bodyLen,
+    shoulder_length: shLen,
+    shoulder_angle: Math.min(89, finiteOr(spec.shoulder_angle, 20, 0)),
+    neck_diameter_base: neckBase,
+    neck_diameter_mouth: neckMouth,
+    case_length: caseLen,
+    coal,
+    bullet_diameter: bulletDia,
+    bullet_length: bulletLen,
+    bullet_weight_grains: finiteOr(spec.bullet_weight_grains, 150, 1),
+    seating_depth: seatDepth,
+    web_thickness: webThickness,
+    base_wall_thickness: finiteOr(spec.base_wall_thickness, 0.032, 0.005),
+    neck_wall_thickness: neckWall,
+    primer_pocket_dia: finiteOr(spec.primer_pocket_dia, spec.rim_type === 'rimfire' ? 0 : 0.21, 0),
+    primer_pocket_depth: finiteOr(spec.primer_pocket_depth, spec.rim_type === 'rimfire' ? 0 : 0.128, 0),
+    flash_hole_dia: finiteOr(spec.flash_hole_dia, spec.rim_type === 'rimfire' ? 0 : 0.08, 0),
+    max_pressure_bar: finiteOr(spec.max_pressure_bar, 4150, 100),
+    belt_diameter: optionalFinite(spec.belt_diameter, 0.1),
+    belt_width: optionalFinite(spec.belt_width, 0.01),
+    datum_diameter: optionalFinite(spec.datum_diameter, 0.05),
+    bore_diameter: optionalFinite(spec.bore_diameter, 0.05),
+    groove_diameter: optionalFinite(spec.groove_diameter, 0.05),
+    freebore_length: optionalFinite(spec.freebore_length, 0),
+    barrel_length_in: optionalFinite(spec.barrel_length_in, 1),
+  };
+}
+
 /**
  * Universal Cartridge Specification Parser supporting:
  * - Wildcat Studio specifications (.wildcat / .wcs / JSON)
@@ -465,7 +532,8 @@ export function parseWildcatSpec(raw: string): CartridgeSpec | null {
 
   // 1. GRT XML (.grtload)
   if (trimmed.startsWith('<?xml') || trimmed.includes('<GordonsReloadingTool') || trimmed.includes('<InnerBallistikInput')) {
-    return parseGrtLoadXml(trimmed);
+    const parsed = parseGrtLoadXml(trimmed);
+    return parsed ? sanitizeCartridgeSpec(parsed) : null;
   }
 
   // 2. JSON formats
@@ -478,7 +546,7 @@ export function parseWildcatSpec(raw: string): CartridgeSpec | null {
         const dims = data.dimensions || {};
         const safety = data.safety_limits || {};
 
-        return {
+        return sanitizeCartridgeSpec({
           id: meta.id || `wildcat_${Date.now()}`,
           name: meta.name || 'Imported Wildcat',
           category: meta.category || 'Custom Wildcats & User Designs',
@@ -523,11 +591,11 @@ export function parseWildcatSpec(raw: string): CartridgeSpec | null {
           designer: meta.designer,
           parent_case: meta.parent_case,
           notes: meta.notes,
-        };
+        });
       }
 
       if (typeof data.name === 'string' && (typeof data.case_length === 'number' || typeof data.bullet_diameter === 'number')) {
-        return {
+        return sanitizeCartridgeSpec({
           id: data.id || `custom_${Date.now()}`,
           name: data.name,
           category: data.category || 'Custom Wildcats & User Designs',
@@ -560,34 +628,100 @@ export function parseWildcatSpec(raw: string): CartridgeSpec | null {
           flash_hole_dia: data.flash_hole_dia ?? 0.080,
           belt_diameter: data.belt_diameter,
           belt_width: data.belt_width,
+          datum_diameter: data.datum_diameter,
+          bore_diameter: data.bore_diameter,
+          groove_diameter: data.groove_diameter,
+          freebore_length: data.freebore_length,
+          barrel_length_in: data.barrel_length_in,
           bullet_profile: data.bullet_profile,
           chamber_overrides: data.chamber_overrides,
           max_pressure_bar: data.max_pressure_bar ?? 4150,
           designer: data.designer,
           parent_case: data.parent_case,
           notes: data.notes,
-        };
+        });
       }
 
       if (data.cartridge && typeof data.cartridge === 'object') {
         const c = data.cartridge;
         const proj = data.projectile || {};
+        const barrel = data.barrel || {};
+        const primer = data.primer || {};
+        const meta = data.metadata || {};
         if (typeof c.name === 'string' && typeof c.case_length_in === 'number') {
-          const cal = proj.caliber_in ?? 0.308;
-          const l3 = c.case_length_in;
-          const coal = c.coal_in ?? l3 + 0.7;
-          const bLen = proj.length_in ?? cal * 3.8;
-          return parseWildcatSpec(
-            JSON.stringify({
-              name: c.name,
-              case_length: l3,
-              coal,
-              bullet_diameter: cal,
-              bullet_length: bLen,
-              bullet_weight_grains: proj.weight_grains ?? 150,
-              seating_depth: Math.max(0.15, l3 + bLen - coal),
-            })
-          );
+          const cal = finiteOr(proj.caliber_in, 0.308, 0.05);
+          const l3 = finiteOr(c.case_length_in, 2.0, 0.2);
+          const bLen = finiteOr(proj.length_in, cal * 3.8, 0.05);
+          const coal = finiteOr(c.coal_in, l3 + bLen * 0.7, l3 * 0.5);
+          const neckWall = finiteOr(c.neck_wall_thickness_in, 0.015, 0.005);
+          const neckMouth = finiteOr(c.neck_diameter_mouth_in, +(cal + 2 * neckWall).toFixed(4), cal);
+          const neckBase = finiteOr(c.neck_diameter_base_in, neckMouth, neckMouth);
+          const baseDia = finiteOr(c.base_diameter_in, +(Math.max(neckBase + 0.05, cal * 1.52)).toFixed(4), neckBase);
+          const rimDia = finiteOr(c.rim_diameter_in, +(baseDia * 1.006).toFixed(4), 0.1);
+          const shStart = finiteOr(c.shoulder_start_diameter_in, +(Math.max(neckBase + 0.02, baseDia * 0.965)).toFixed(4), neckBase);
+          const shAngle = finiteOr(c.shoulder_angle_deg, 20, 0);
+          const shLen =
+            optionalFinite(c.shoulder_length_in, 0) ??
+            (shAngle > 0.5 && shStart > neckBase + 0.002
+              ? +(((shStart - neckBase) / 2) / Math.tan((shAngle * Math.PI) / 180)).toFixed(4)
+              : 0);
+          const bodyLen = finiteOr(c.body_length_in, +(Math.max(0.25, l3 - shLen - Math.max(0.15, cal * 0.9))).toFixed(4), 0.1);
+          const rimType: RimType = (c.rim_type as RimType) || 'rimless';
+          const bulletProfile: Partial<BulletProfile> | undefined =
+            proj.base_type || proj.ogive_type || proj.material
+              ? {
+                  base_type: proj.base_type === 'flat_base' || proj.base_type === 'boat_tail' ? proj.base_type : undefined,
+                  boat_tail_length_in: optionalFinite(proj.boat_tail_length_in, 0),
+                  boat_tail_base_dia_in: optionalFinite(proj.boat_tail_base_dia_in, 0.05),
+                  ogive_type: proj.ogive_type as BulletOgiveType | undefined,
+                  ogive_radius_calibers: optionalFinite(proj.ogive_radius_calibers, 1),
+                  meplat_diameter_in: optionalFinite(proj.meplat_diameter_in, 0.005),
+                  bearing_surface_length_in: optionalFinite(proj.bearing_surface_in, 0.01),
+                  material: proj.material as BulletMaterial | undefined,
+                }
+              : undefined;
+
+          return sanitizeCartridgeSpec({
+            id: meta.id || `lb_${Date.now()}`,
+            name: c.name,
+            category: 'Custom Wildcats & User Designs',
+            standard: (c.standard as DimensionStandard) || 'Wildcat',
+            units: 'imperial',
+            rim_type: rimType,
+            rim_diameter: rimDia,
+            rim_thickness: finiteOr(c.rim_thickness_in, 0.054, 0.005),
+            extractor_diameter: finiteOr(c.extractor_diameter_in, +(rimDia * 0.865).toFixed(4), 0),
+            extractor_width: rimType === 'rimmed' || rimType === 'rimfire' ? 0 : 0.039,
+            extractor_angle: 35,
+            base_diameter: baseDia,
+            shoulder_start_diameter: shStart,
+            body_length: bodyLen,
+            shoulder_length: shLen,
+            shoulder_angle: shAngle,
+            neck_diameter_base: neckBase,
+            neck_diameter_mouth: neckMouth,
+            case_length: l3,
+            coal,
+            bullet_diameter: cal,
+            bullet_length: bLen,
+            bullet_weight_grains: finiteOr(proj.weight_grains, Math.round(Math.pow(cal, 3) * 5500), 1),
+            seating_depth: finiteOr(c.seating_depth_in, Math.max(0.05, l3 + bLen - coal), 0),
+            web_thickness: 0.180,
+            base_wall_thickness: 0.032,
+            neck_wall_thickness: neckWall,
+            primer_pocket_dia:
+              rimType === 'rimfire' ? 0 : finiteOr(primer.pocket_diameter_in, cal < 0.25 ? 0.175 : 0.210, 0),
+            primer_pocket_depth: rimType === 'rimfire' ? 0 : 0.128,
+            flash_hole_dia: rimType === 'rimfire' ? 0 : 0.080,
+            bore_diameter: optionalFinite(barrel.bore_diameter_in, 0.05),
+            groove_diameter: optionalFinite(barrel.groove_diameter_in, 0.05),
+            freebore_length: optionalFinite(barrel.freebore_length_in, 0),
+            barrel_length_in: optionalFinite(barrel.length_in, 1),
+            bullet_profile: bulletProfile,
+            max_pressure_bar: finiteOr(c.max_pressure_bar, 4150, 100),
+            designer: typeof meta.author === 'string' ? meta.author : undefined,
+            notes: typeof meta.notes === 'string' ? meta.notes : undefined,
+          });
         }
         return parseWildcatSpec(JSON.stringify(c));
       }
@@ -615,7 +749,7 @@ export function parseWildcatSpec(raw: string): CartridgeSpec | null {
     const coal = isNaN(coalVal) || coalVal <= 0 ? +(caseLen + 0.785).toFixed(3) : coalVal;
     const seatDepth = Math.max(0.15, +(caseLen + bulletLen - coal).toFixed(4));
 
-    return {
+    return sanitizeCartridgeSpec({
       id: `vol_${Date.now()}`,
       name: tokens[0] || 'Imported .vol Cartridge',
       category: 'Custom Wildcats & User Designs',
@@ -648,7 +782,7 @@ export function parseWildcatSpec(raw: string): CartridgeSpec | null {
       flash_hole_dia: 0.080,
       max_pressure_bar: isNaN(press) || press <= 0 ? 4150 : press,
       notes: `Imported from QuickLOAD .vol format: ${tokens[0]}`,
-    };
+    });
   }
 
   return null;
@@ -692,6 +826,16 @@ export function exportLoadBenchRecipe(spec: CartridgeSpec): string {
       brass_case_weight_grains: vol.brass_case_weight_grains,
       coal_in: spec.coal,
       case_length_in: spec.case_length,
+      rim_diameter_in: spec.rim_diameter,
+      rim_thickness_in: spec.rim_thickness,
+      base_diameter_in: spec.base_diameter,
+      shoulder_start_diameter_in: spec.shoulder_start_diameter,
+      body_length_in: spec.body_length,
+      shoulder_length_in: spec.shoulder_length,
+      shoulder_angle_deg: spec.shoulder_angle,
+      neck_diameter_base_in: spec.neck_diameter_base,
+      neck_diameter_mouth_in: spec.neck_diameter_mouth,
+      neck_wall_thickness_in: spec.neck_wall_thickness,
       seating_depth_in: Math.round(seatDepth * 10000) / 10000,
       max_pressure_bar: spec.max_pressure_bar,
       max_pressure_psi: Math.round(spec.max_pressure_bar * 14.5038),
@@ -822,15 +966,14 @@ export function generateDxf(spec: CartridgeSpec): string {
 
   out += dxfLine('CENTERLINE', -0.2, 0.0, spec.coal + 0.3, 0.0);
 
-  // Outer case profile
-  const steps = 120;
-  const dz = spec.case_length / steps;
-  let prevZ = 0.0;
-  let prevR = getOuterRadiusAt(spec, 0.0);
-  out += dxfLine('OUTER_CASE', 0.0, -prevR, 0.0, prevR);
+  // Outer case profile with exact rim/groove/belt/shoulder axial breakpoints
+  const outerZs = getCaseOuterSampleZ(spec, 120, 0);
+  let prevZ = outerZs[0];
+  let prevR = getOuterRadiusAt(spec, prevZ);
+  out += dxfLine('OUTER_CASE', prevZ, -prevR, prevZ, prevR);
 
-  for (let i = 1; i <= steps; i++) {
-    const z = i * dz;
+  for (let i = 1; i < outerZs.length; i++) {
+    const z = outerZs[i];
     const r = getOuterRadiusAt(spec, z);
     out += dxfSymmetricLine('OUTER_CASE', prevZ, prevR, z, r);
     prevZ = z;

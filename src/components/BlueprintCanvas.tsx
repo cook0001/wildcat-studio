@@ -7,18 +7,20 @@ import {
 } from '../types/cartridge';
 import {
   getOuterRadiusAt,
+  getCaseOuterSampleZ,
   getInnerRadiusAt,
   getChamberRadiusAt,
   getBulletRadiusAt,
+  resolveBulletProfile,
   isStraightWall,
   calculateVolumetrics,
-  calculateReamerSpecs,
   calculateDatumHeadspace,
   calculateCIPDeltaL,
   analyzeChamberCollision,
   effectiveShoulderLength,
-} from '../utils/volumetrics';
-import { buildClosedSvgContour } from '../utils/cartridgeHelpers';
+} from '../engine';
+import { calculateReamerSpecs } from '../utils/volumetrics';
+import { buildClosedSvgContour, getBulletSampleX } from '../utils/cartridgeHelpers';
 import {
   ZoomIn,
   ZoomOut,
@@ -358,9 +360,9 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
     const { clientWidth, clientHeight } = containerRef.current;
     if (clientWidth <= 0 || clientHeight <= 0) return;
 
-    // Available space accounting for UI paddings and overlays
-    const availWidth = Math.max(200, clientWidth - 140);
-    const availHeight = Math.max(200, clientHeight - 160);
+    // Available space accounting for left/right R1/G1 callouts and top/bottom toolbars
+    const availWidth = Math.max(180, clientWidth - 220);
+    const availHeight = Math.max(180, clientHeight - 180);
 
     const totalLenInches = Math.max(cartridge.coal, cartridge.case_length + 0.6, ghostCartridge ? ghostCartridge.coal : 0, 0.8);
     const isSpecialOrdnance = cartridge.id === 'little_boy_ordnance';
@@ -375,8 +377,8 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
     );
 
     // Full bounding box in pixels at zoom = 1.0 (260px/inch)
-    const fullPixelWidth = totalLenInches * 260 + 120; // with left/right leader lines
-    const fullPixelHeight = maxDiaInches * 260 + 180; // with top/bottom dimension labels
+    const fullPixelWidth = totalLenInches * 260 + 40;
+    const fullPixelHeight = maxDiaInches * 260 + 180;
 
     // Account for vertical rotation (90° / 270°)
     const isVertical = rotation === 90 || rotation === 270;
@@ -413,8 +415,9 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
   // Window resize, global 'F' (fit to screen) and 'R' (rotate 90°) listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const activeTag = (document.activeElement?.tagName || '').toLowerCase();
-      if (activeTag === 'input' || activeTag === 'textarea') return;
+      const active = document.activeElement as HTMLElement | null;
+      const activeTag = (active?.tagName || '').toLowerCase();
+      if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select' || active?.isContentEditable) return;
       if (e.key === 'f' || e.key === 'F') {
         handleFitToView();
       }
@@ -509,13 +512,10 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
   };
 
   const { rRim, outerBottomPath, outerClosedPath, outerCutawayClosedPath } = useMemo(() => {
-    const steps = 100;
-    const dz = cartridge.case_length / steps;
-    const outerPts: [number, number][] = [];
-    for (let i = 0; i <= steps; i++) {
-      const z = i * dz;
-      outerPts.push([originX + z * scale, getOuterRadiusAt(cartridge, z) * scale]);
-    }
+    const outerPts: [number, number][] = getCaseOuterSampleZ(cartridge, 100, 0).map((z) => [
+      originX + z * scale,
+      getOuterRadiusAt(cartridge, z) * scale,
+    ]);
     const rimRadius = getOuterRadiusAt(cartridge, 0) * scale;
     const topPath =
       `M ${originX} ${centerY} L ${originX} ${centerY - rimRadius}` +
@@ -608,7 +608,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
     const botPts: string[] = [];
     for (let i = 0; i <= chSteps; i++) {
       const z = i * chDz;
-      const r = getChamberRadiusAt(cartridge, z) * scale;
+      const r = getChamberRadiusAt(cartridge, z, reamer) * scale;
       const px = originX + z * scale;
       topPts.push(`L ${px} ${centerY - r}`);
       botPts.push(`L ${px} ${centerY + r}`);
@@ -649,25 +649,38 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
     bulletBottomHalfPath,
     bulletWireSeatedPath,
     bulletWireExposedPath,
+    polymerTipPath,
+    hollowPointPath,
+    hollowPointTopHalfPath,
+    bulletGrooveTicks,
   } = useMemo(() => {
+    const bulletProfile = resolveBulletProfile(cartridge);
     const bulletLen = Math.max(0.05, cartridge.bullet_length);
     const zBaseIn = cartridge.coal - bulletLen;
-    const steps = 60;
+    const sampleXs = getBulletSampleX(cartridge, bulletProfile, 84);
     const pts: [number, number][] = [];
     const seatedPts: [number, number][] = [];
     const exposedPts: [number, number][] = [];
 
-    for (let i = 0; i <= steps; i++) {
-      const x = (i / steps) * bulletLen;
+    const hasPolymerTip =
+      bulletProfile.plastic_tip_length_in > 0.01 &&
+      bulletProfile.plastic_tip_length_in < bulletLen * 0.4;
+    const xTipStart = hasPolymerTip ? bulletLen - bulletProfile.plastic_tip_length_in : bulletLen;
+    const tipPts: [number, number][] = [];
+
+    for (const x of sampleXs) {
       const zIn = zBaseIn + x;
       const px = originX + zIn * scale;
-      const r = getBulletRadiusAt(cartridge, x) * scale;
+      const r = getBulletRadiusAt(cartridge, x, bulletProfile, true) * scale;
       pts.push([px, r]);
       if (zIn <= cartridge.case_length + 1e-5) {
         seatedPts.push([px, r]);
       }
       if (zIn >= cartridge.case_length - 1e-5) {
         exposedPts.push([px, r]);
+      }
+      if (hasPolymerTip && x >= xTipStart - 1e-5) {
+        tipPts.push([px, r]);
       }
     }
 
@@ -697,12 +710,63 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
       wireExposed = `${eTop} ${eBot}`;
     }
 
+    const tipPath =
+      tipPts.length >= 2
+        ? buildClosedSvgContour(tipPts, (px, signedR) => `${px} ${centerY + signedR}`)
+        : '';
+
+    let hpPath = '';
+    let hpTopHalf = '';
+    const hasHollowPoint =
+      !hasPolymerTip &&
+      (bulletProfile.hollow_point_dia_in ?? 0) > 0.008 &&
+      (bulletProfile.hollow_point_depth_in ?? 0) > 0.01;
+    if (hasHollowPoint) {
+      const rTipOuter = getBulletRadiusAt(cartridge, bulletLen, bulletProfile, false);
+      const rHpTop = Math.min(rTipOuter * 0.85, (bulletProfile.hollow_point_dia_in ?? 0) / 2) * scale;
+      const hpDepth = Math.min(bulletLen * 0.40, bulletProfile.hollow_point_depth_in ?? 0) * scale;
+      const rHpBot = rHpTop * 0.42;
+      const pxTipEdge = originX + cartridge.coal * scale;
+      const pxHpBot = pxTipEdge - hpDepth;
+      hpPath = `M ${pxTipEdge} ${centerY - rHpTop} L ${pxHpBot} ${centerY - rHpBot} L ${pxHpBot} ${centerY + rHpBot} L ${pxTipEdge} ${centerY + rHpTop} Z`;
+      hpTopHalf = `M ${pxTipEdge} ${centerY - rHpTop} L ${pxHpBot} ${centerY - rHpBot} L ${pxHpBot} ${centerY} L ${pxTipEdge} ${centerY} Z`;
+    }
+
+    // Visual reference lines for monolithic driving bands or crimp cannelure
+    const grooveTicks: Array<{ px: number; r: number }> = [];
+    const btLen = bulletProfile.boat_tail_length_in;
+    const bearingEnd = Math.min(bulletLen - 0.01, btLen + (bulletProfile.bearing_surface_length_in ?? bulletLen * 0.35));
+    const bearingLen = bearingEnd - btLen;
+    if (bulletProfile.driving_band_count && bulletProfile.driving_band_count > 0 && bearingLen > 0.12) {
+      for (let i = 1; i <= bulletProfile.driving_band_count; i++) {
+        const xCenter = btLen + (i / (bulletProfile.driving_band_count + 1)) * bearingLen;
+        grooveTicks.push({
+          px: originX + (zBaseIn + xCenter) * scale,
+          r: getBulletRadiusAt(cartridge, xCenter, bulletProfile, true) * scale,
+        });
+      }
+    } else if (
+      bulletProfile.cannelure_pos_in &&
+      bulletProfile.cannelure_pos_in > btLen + 0.02 &&
+      bulletProfile.cannelure_pos_in < bearingEnd - 0.02
+    ) {
+      const xCenter = bulletProfile.cannelure_pos_in;
+      grooveTicks.push({
+        px: originX + (zBaseIn + xCenter) * scale,
+        r: getBulletRadiusAt(cartridge, xCenter, bulletProfile, true) * scale,
+      });
+    }
+
     return {
       bulletClosedPath: closedPath,
       bulletTopHalfPath: topHalfPath,
       bulletBottomHalfPath: bottomHalfPath,
       bulletWireSeatedPath: wireSeated,
       bulletWireExposedPath: wireExposed,
+      polymerTipPath: tipPath,
+      hollowPointPath: hpPath,
+      hollowPointTopHalfPath: hpTopHalf,
+      bulletGrooveTicks: grooveTicks,
     };
   }, [cartridge, originX, centerY, scale]);
 
@@ -766,22 +830,39 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
       ghostZHead = originX + (cartridge.body_length - ghostCartridge.body_length) * scale;
     }
 
-    const gSteps = 100;
-    const gDz = ghostCartridge.case_length / gSteps;
-    const ghostPts: [number, number][] = [];
-    for (let i = 0; i <= gSteps; i++) {
-      const z = i * gDz;
-      ghostPts.push([ghostZHead + z * scale, getOuterRadiusAt(ghostCartridge, z) * scale]);
-    }
+    const ghostPts: [number, number][] = getCaseOuterSampleZ(ghostCartridge, 100, 0).map((z) => [
+      ghostZHead + z * scale,
+      getOuterRadiusAt(ghostCartridge, z) * scale,
+    ]);
     const closedPath = buildClosedSvgContour(
       ghostPts,
       (px, signedR) => `${px} ${centerY + signedR}`
     );
 
-    const ghostZMouth = ghostZHead + ghostCartridge.case_length * scale;
-    const ghostZTip = ghostZHead + ghostCartridge.coal * scale;
-    const gRBullet = (ghostCartridge.bullet_diameter / 2) * scale;
-    const bulletPath = `M ${ghostZMouth} ${centerY - gRBullet} L ${ghostZTip} ${centerY} L ${ghostZMouth} ${centerY + gRBullet} Z`;
+    const gProfile = resolveBulletProfile(ghostCartridge);
+    const gBulLen = Math.max(0.05, ghostCartridge.bullet_length);
+    const gBulBase = ghostCartridge.coal - gBulLen;
+    const gBulPts: [number, number][] = [];
+    for (const x of getBulletSampleX(ghostCartridge, gProfile, 56)) {
+      const zIn = gBulBase + x;
+      if (zIn >= ghostCartridge.case_length - 1e-4) {
+        gBulPts.push([ghostZHead + zIn * scale, getBulletRadiusAt(ghostCartridge, x, gProfile, true) * scale]);
+      }
+    }
+    if (
+      ghostCartridge.coal > ghostCartridge.case_length + 1e-3 &&
+      (gBulPts.length === 0 || gBulPts[0][0] > ghostZHead + ghostCartridge.case_length * scale + 0.5)
+    ) {
+      const xMouth = Math.max(0, Math.min(gBulLen, ghostCartridge.case_length - gBulBase));
+      gBulPts.unshift([
+        ghostZHead + ghostCartridge.case_length * scale,
+        getBulletRadiusAt(ghostCartridge, xMouth, gProfile, true) * scale,
+      ]);
+    }
+    const bulletPath =
+      gBulPts.length >= 2
+        ? buildClosedSvgContour(gBulPts, (px, signedR) => `${px} ${centerY + signedR}`)
+        : '';
 
     return { ghostClosedPath: closedPath, ghostBulletPath: bulletPath };
   }, [ghostCartridge, ghostAlign, cartridge.case_length, cartridge.body_length, originX, centerY, scale]);
@@ -820,11 +901,11 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
           height={20}
           rx={4}
           ry={4}
-          fill={isEditing ? 'rgba(0, 210, 255, 0.3)' : isHovered ? 'rgba(22, 31, 48, 0.96)' : 'rgba(9, 13, 20, 0.85)'}
-          stroke={isEditing ? 'var(--cad-cyan)' : isHovered ? color : 'rgba(38, 51, 74, 0.7)'}
+          fill={isEditing ? 'rgba(79, 143, 214, 0.3)' : isHovered ? 'rgba(22, 31, 48, 0.96)' : 'rgba(17, 19, 23, 0.85)'}
+          stroke={isEditing ? 'var(--cad-cyan)' : isHovered ? color : 'rgba(43, 49, 61, 0.7)'}
           strokeWidth={isHovered || isEditing ? 1.5 : 1}
           style={{
-            filter: isHovered ? 'drop-shadow(0 0 6px rgba(0, 210, 255, 0.6))' : undefined,
+            
             transition: 'all 0.15s ease',
           }}
         />
@@ -859,10 +940,10 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
         position: 'relative',
         width: '100%',
         height: '100%',
-        background: '#090d14',
+        background: '#111317',
         backgroundImage: `
-          linear-gradient(rgba(38, 51, 74, 0.25) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(38, 51, 74, 0.25) 1px, transparent 1px)
+          linear-gradient(rgba(43, 49, 61, 0.25) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(43, 49, 61, 0.25) 1px, transparent 1px)
         `,
         backgroundSize: '20px 20px',
         overflow: 'hidden',
@@ -895,7 +976,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
         display: 'flex',
         alignItems: 'center',
         gap: '6px',
-        background: 'rgba(18, 23, 33, 0.90)',
+        background: 'rgba(22, 25, 31, 0.90)',
         WebkitBackdropFilter: 'blur(8px)',
         backdropFilter: 'blur(8px)',
         border: '1px solid var(--border-color)',
@@ -952,7 +1033,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
           id="btn-rotate-cartridge"
           onClick={handleRotateClockwise}
           style={{
-            background: rotation !== 0 ? 'rgba(0, 210, 255, 0.15)' : 'transparent',
+            background: rotation !== 0 ? 'rgba(79, 143, 214, 0.15)' : 'transparent',
             border: `1px solid ${rotation !== 0 ? 'var(--cad-cyan)' : 'transparent'}`,
             borderRadius: '4px',
             color: rotation !== 0 ? 'var(--cad-cyan)' : '#fff',
@@ -1025,7 +1106,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                 left: '50%',
                 transform: 'translateX(-50%)',
                 zIndex: 22,
-                background: 'rgba(15, 20, 31, 0.92)',
+                background: 'rgba(22, 25, 31, 0.92)',
                 WebkitBackdropFilter: 'blur(8px)',
                 backdropFilter: 'blur(8px)',
                 border: `1px solid ${hudBorderColor}`,
@@ -1045,7 +1126,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                 e.currentTarget.style.background = 'rgba(234, 179, 8, 0.18)';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'rgba(15, 20, 31, 0.92)';
+                e.currentTarget.style.background = 'rgba(22, 25, 31, 0.92)';
               }}
             >
               <Shield size={12} color={hudBorderColor} />
@@ -1064,15 +1145,15 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
               bottom: chamberHudPos ? 'auto' : '68px',
               transform: chamberHudPos ? 'none' : 'translateX(-50%)',
               zIndex: 24,
-              background: 'rgba(15, 20, 31, 0.96)',
+              background: 'rgba(22, 25, 31, 0.96)',
               WebkitBackdropFilter: 'blur(14px)',
               backdropFilter: 'blur(14px)',
               border: `1.5px solid ${hudBorderColor}`,
               borderRadius: '8px',
               padding: isChamberHudCollapsed ? '4px 10px' : '6px 14px',
               boxShadow: hasErrors
-                ? '0 8px 30px rgba(0, 0, 0, 0.75), 0 0 18px rgba(248, 81, 73, 0.35)'
-                : '0 8px 30px rgba(0, 0, 0, 0.7), 0 0 16px rgba(234, 179, 8, 0.25)',
+                ? '0 8px 30px rgba(0, 0, 0, 0.75)'
+                : '0 8px 30px rgba(0, 0, 0, 0.7)',
               display: 'flex',
               flexDirection: 'column',
               gap: '4px',
@@ -1288,13 +1369,13 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 25,
-              background: 'rgba(15, 20, 31, 0.96)',
+              background: 'rgba(22, 25, 31, 0.96)',
               WebkitBackdropFilter: 'blur(12px)',
               backdropFilter: 'blur(12px)',
               border: '1.5px solid #f97316',
               borderRadius: '8px',
               padding: '6px 14px',
-              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.7), 0 0 16px rgba(249, 115, 22, 0.3)',
+              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.7)',
               display: 'flex',
               alignItems: 'center',
               gap: '14px',
@@ -1350,13 +1431,17 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
               <div>
                 <span style={{ color: 'var(--text-muted)' }}>Δ L₃: </span>
                 <span style={{ color: lenDiff >= 0 ? '#4ade80' : '#f87171', fontWeight: 700 }}>
-                  {lenDiff >= 0 ? `+${lenDiff.toFixed(3)}` : lenDiff.toFixed(3)}"
+                  {isMetric
+                    ? `${lenDiff >= 0 ? '+' : ''}${(lenDiff * 25.4).toFixed(2)} mm`
+                    : `${lenDiff >= 0 ? '+' : ''}${lenDiff.toFixed(3)}"`}
                 </span>
               </div>
               <div>
                 <span style={{ color: 'var(--text-muted)' }}>Δ COAL: </span>
                 <span style={{ color: coalDiff >= 0 ? '#4ade80' : '#f87171', fontWeight: 700 }}>
-                  {coalDiff >= 0 ? `+${coalDiff.toFixed(3)}` : coalDiff.toFixed(3)}"
+                  {isMetric
+                    ? `${coalDiff >= 0 ? '+' : ''}${(coalDiff * 25.4).toFixed(2)} mm`
+                    : `${coalDiff >= 0 ? '+' : ''}${coalDiff.toFixed(3)}"`}
                 </span>
               </div>
             </div>
@@ -1387,15 +1472,15 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
       })()}
 
       {/* Interactive Helper Banner (Dismissible) */}
-      {!isHelperDismissed && (
+      {!isHelperDismissed && !isOneToOne && (
         <div
           id="canvas-helper-banner"
           style={{
             position: 'absolute',
-            top: '16px',
-            right: '16px',
+            bottom: '54px',
+            left: '16px',
             zIndex: 10,
-            background: 'rgba(18, 23, 33, 0.88)',
+            background: 'rgba(22, 25, 31, 0.90)',
             WebkitBackdropFilter: 'blur(8px)',
             backdropFilter: 'blur(8px)',
             border: '1px solid var(--border-color)',
@@ -1447,10 +1532,10 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
               left: '16px',
               zIndex: 9,
               pointerEvents: 'none',
-              background: 'rgba(10, 14, 22, 0.88)',
+              background: 'rgba(17, 19, 23, 0.88)',
               WebkitBackdropFilter: 'blur(8px)',
               backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(0, 240, 255, 0.35)',
+              border: '1px solid rgba(79, 143, 214, 0.35)',
               borderRadius: '6px',
               padding: '8px 12px',
               boxShadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
@@ -1463,35 +1548,62 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
               </span>
               <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Hold physical cartridge or caliper against screen</span>
             </div>
-            <div style={{ position: 'relative', height: '28px', width: `${Math.min(4.0 * ppi, window.innerWidth - 60)}px` }}>
-              {/* Inches ruler markings */}
-              {Array.from({ length: 4 * 16 + 1 }).map((_, idx) => {
-                const x = (idx / 16) * ppi;
-                const isInch = idx % 16 === 0;
-                const isHalf = idx % 8 === 0 && !isInch;
-                const isQuarter = idx % 4 === 0 && !isInch && !isHalf;
-                const height = isInch ? 18 : isHalf ? 13 : isQuarter ? 8 : 5;
-                const inchNum = idx / 16;
-                return (
-                  <div
-                    key={idx}
-                    style={{
-                      position: 'absolute',
-                      left: `${x}px`,
-                      top: 0,
-                      width: isInch ? '1.5px' : '1px',
-                      height: `${height}px`,
-                      background: isInch ? 'var(--cad-cyan)' : 'rgba(0, 240, 255, 0.55)',
-                    }}
-                  >
-                    {isInch && inchNum > 0 && (
-                      <span style={{ position: 'absolute', top: '19px', left: '-4px', fontSize: '9.5px', fontFamily: 'monospace', color: '#fff', fontWeight: 700 }}>
-                        {inchNum}"
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+            <div style={{ position: 'relative', height: '30px', width: `${Math.min(4.0 * ppi, window.innerWidth - 60)}px`, overflow: 'hidden' }}>
+              {isMetric ? (
+                Array.from({ length: 101 }).map((_, mm) => {
+                  const x = (mm / 25.4) * ppi;
+                  const isCm = mm % 10 === 0;
+                  const isHalfCm = mm % 5 === 0 && !isCm;
+                  const height = isCm ? 18 : isHalfCm ? 12 : 6;
+                  return (
+                    <div
+                      key={mm}
+                      style={{
+                        position: 'absolute',
+                        left: `${x}px`,
+                        top: 0,
+                        width: isCm ? '1.5px' : '1px',
+                        height: `${height}px`,
+                        background: isCm ? 'var(--cad-cyan)' : 'rgba(79, 143, 214, 0.55)',
+                      }}
+                    >
+                      {isCm && mm > 0 && (
+                        <span style={{ position: 'absolute', top: '19px', left: '-6px', fontSize: '9.5px', fontFamily: 'monospace', color: '#fff', fontWeight: 700 }}>
+                          {mm}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })
+              ) : (
+                Array.from({ length: 4 * 16 + 1 }).map((_, idx) => {
+                  const x = (idx / 16) * ppi;
+                  const isInch = idx % 16 === 0;
+                  const isHalf = idx % 8 === 0 && !isInch;
+                  const isQuarter = idx % 4 === 0 && !isInch && !isHalf;
+                  const height = isInch ? 18 : isHalf ? 13 : isQuarter ? 8 : 5;
+                  const inchNum = idx / 16;
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        position: 'absolute',
+                        left: `${x}px`,
+                        top: 0,
+                        width: isInch ? '1.5px' : '1px',
+                        height: `${height}px`,
+                        background: isInch ? 'var(--cad-cyan)' : 'rgba(79, 143, 214, 0.55)',
+                      }}
+                    >
+                      {isInch && inchNum > 0 && (
+                        <span style={{ position: 'absolute', top: '19px', left: '-4px', fontSize: '9.5px', fontFamily: 'monospace', color: '#fff', fontWeight: 700 }}>
+                          {inchNum}"
+                        </span>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -1501,7 +1613,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
             bottom: '16px',
             left: '16px',
             zIndex: 10,
-            background: 'rgba(18, 23, 33, 0.94)',
+            background: 'rgba(22, 25, 31, 0.94)',
             WebkitBackdropFilter: 'blur(8px)',
             backdropFilter: 'blur(8px)',
             border: '1px solid var(--cad-cyan)',
@@ -1518,8 +1630,8 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                 <button
                   onClick={onOpenCalibration}
                   style={{
-                    background: 'rgba(0, 240, 255, 0.15)',
-                    border: '1px solid rgba(0, 240, 255, 0.4)',
+                    background: 'rgba(79, 143, 214, 0.15)',
+                    border: '1px solid rgba(79, 143, 214, 0.4)',
                     color: 'var(--cad-cyan)',
                     borderRadius: '4px',
                     padding: '3px 8px',
@@ -1604,9 +1716,14 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
 
           {/* CAD Background Grid Pattern */}
           <pattern id="cadGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(38, 51, 74, 0.35)" strokeWidth="0.8" />
-            <path d="M 20 0 L 20 40 M 0 20 L 40 20" fill="none" stroke="rgba(38, 51, 74, 0.15)" strokeWidth="0.5" strokeDasharray="2,2" />
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(43, 49, 61, 0.35)" strokeWidth="0.8" />
+            <path d="M 20 0 L 20 40 M 0 20 L 40 20" fill="none" stroke="rgba(43, 49, 61, 0.15)" strokeWidth="0.5" strokeDasharray="2,2" />
           </pattern>
+
+          {/* Outer Case Clip Path (prevents cutaway brass head fill from painting over extractor groove) */}
+          <clipPath id="outerCaseClip">
+            <path d={outerClosedPath} />
+          </clipPath>
 
           {/* Little Boy Gunmetal Military Gradient */}
           <linearGradient id="littleBoyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -1690,14 +1807,14 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                 <path
                   d={chamberTopPath}
                   fill="none"
-                  stroke={activeTolerance === 'dual_envelope' ? 'var(--cad-cyan, #00f0ff)' : '#eab308'}
+                  stroke={activeTolerance === 'dual_envelope' ? 'var(--cad-cyan, #4f8fd6)' : '#eab308'}
                   strokeWidth={activeDrawingMode === 'chamber_fit' ? '2' : activeTolerance === 'dual_envelope' ? '2.2' : '1.8'}
                   strokeDasharray={activeDrawingMode === 'chamber_fit' ? 'none' : activeTolerance === 'dual_envelope' ? '5,3' : '6,3'}
                 />
                 <path
                   d={chamberBottomPath}
                   fill="none"
-                  stroke={activeTolerance === 'dual_envelope' ? 'var(--cad-cyan, #00f0ff)' : '#eab308'}
+                  stroke={activeTolerance === 'dual_envelope' ? 'var(--cad-cyan, #4f8fd6)' : '#eab308'}
                   strokeWidth={activeDrawingMode === 'chamber_fit' ? '2' : activeTolerance === 'dual_envelope' ? '2.2' : '1.8'}
                   strokeDasharray={activeDrawingMode === 'chamber_fit' ? 'none' : activeTolerance === 'dual_envelope' ? '5,3' : '6,3'}
                 />
@@ -1753,7 +1870,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                 onMouseEnter={() => setIsHoveringBullet(true)}
                 onMouseLeave={() => setIsHoveringBullet(false)}
                 opacity={activeDrawingMode === 'cutaway' || activeDrawingMode === 'half_section' ? 0.98 : 0.88}
-                filter={isHoveringBullet ? 'drop-shadow(0 0 8px rgba(240, 136, 62, 0.9))' : undefined}
+                
               >
                 <title>{`Interactive Bullet: ${cartridge.bullet_diameter.toFixed(3)}" (${cartridge.bullet_weight_grains || 0}gr) • COAL: ${cartridge.coal.toFixed(3)}" — Click to select factory bullet models or configure caliber`}</title>
                 {activeDrawingMode === 'wireframe' ? (
@@ -1777,6 +1894,23 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                         strokeWidth="1.6"
                       />
                     )}
+                    {polymerTipPath && (
+                      <path
+                        d={polymerTipPath}
+                        fill="rgba(200, 62, 43, 0.22)"
+                        stroke="#c83e2b"
+                        strokeWidth="1.2"
+                      />
+                    )}
+                    {hollowPointPath && (
+                      <path
+                        d={hollowPointPath}
+                        fill="none"
+                        stroke="var(--cad-copper)"
+                        strokeWidth="1"
+                        strokeDasharray="2,2"
+                      />
+                    )}
                   </>
                 ) : activeDrawingMode === 'half_section' ? (
                   <>
@@ -1790,20 +1924,69 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                     {/* Bottom half bullet: exterior copper */}
                     <path
                       d={bulletBottomHalfPath}
-                      fill="rgba(240, 136, 62, 0.25)"
+                      fill="rgba(200, 117, 51, 0.24)"
                       stroke="var(--cad-copper)"
                       strokeWidth="1.6"
                     />
+                    {polymerTipPath && (
+                      <path
+                        d={polymerTipPath}
+                        fill="rgba(200, 62, 43, 0.85)"
+                        stroke="#c83e2b"
+                        strokeWidth="1.2"
+                      />
+                    )}
+                    {hollowPointTopHalfPath && (
+                      <path
+                        d={hollowPointTopHalfPath}
+                        fill="#111317"
+                        stroke="var(--cad-copper)"
+                        strokeWidth="1.1"
+                      />
+                    )}
                   </>
                 ) : (
-                  /* Standard outline / cutaway / chamber_fit bullet */
-                  <path
-                    d={bulletClosedPath}
-                    fill={activeDrawingMode === 'cutaway' ? 'url(#copperGradient)' : 'rgba(240, 136, 62, 0.2)'}
-                    stroke="var(--cad-copper)"
-                    strokeWidth="1.6"
-                  />
+                  <>
+                    {/* Standard outline / cutaway / chamber_fit bullet */}
+                    <path
+                      d={bulletClosedPath}
+                      fill={activeDrawingMode === 'cutaway' ? 'url(#copperGradient)' : 'rgba(200, 117, 51, 0.20)'}
+                      stroke="var(--cad-copper)"
+                      strokeWidth="1.6"
+                    />
+                    {polymerTipPath && (
+                      <path
+                        d={polymerTipPath}
+                        fill={activeDrawingMode === 'cutaway' ? '#c83e2b' : 'rgba(200, 62, 43, 0.72)'}
+                        stroke="#c83e2b"
+                        strokeWidth="1.2"
+                      />
+                    )}
+                    {hollowPointPath && (
+                      <path
+                        d={hollowPointPath}
+                        fill={activeDrawingMode === 'cutaway' ? '#111317' : 'rgba(17, 19, 23, 0.55)'}
+                        stroke="var(--cad-copper)"
+                        strokeWidth="1.1"
+                        strokeDasharray={activeDrawingMode === 'cutaway' ? undefined : '2,2'}
+                      />
+                    )}
+                  </>
                 )}
+                {/* Driving band / crimp cannelure accent lines */}
+                {bulletGrooveTicks.map((tick, idx) => (
+                  <line
+                    key={idx}
+                    x1={tick.px}
+                    y1={centerY - tick.r + 1}
+                    x2={tick.px}
+                    y2={centerY + tick.r - 1}
+                    stroke="rgba(17, 19, 23, 0.55)"
+                    strokeWidth="1.2"
+                    strokeDasharray="2,1.5"
+                    pointerEvents="none"
+                  />
+                ))}
               </g>
             )}
 
@@ -1846,6 +2029,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                   height={rRim * 2}
                   fill="url(#brassGradient)"
                   opacity="0.3"
+                  clipPath="url(#outerCaseClip)"
                 />
 
                 {hasCenterfirePrimer && cartridge.primer_pocket_dia > 0 && cartridge.primer_pocket_depth > 0 && (
@@ -1854,7 +2038,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                     y={centerY - (cartridge.primer_pocket_dia / 2) * scale}
                     width={cartridge.primer_pocket_depth * scale}
                     height={cartridge.primer_pocket_dia * scale}
-                    fill="#090d14"
+                    fill="#111317"
                     stroke="var(--cad-cyan)"
                     strokeWidth="1"
                   />
@@ -1866,7 +2050,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                     y={centerY - (cartridge.flash_hole_dia / 2) * scale}
                     width={Math.max(0, cartridge.web_thickness - cartridge.primer_pocket_depth) * scale}
                     height={cartridge.flash_hole_dia * scale}
-                    fill="#090d14"
+                    fill="#111317"
                     stroke="var(--cad-cyan)"
                     strokeWidth="1"
                   />
@@ -1896,6 +2080,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                   height={rRim}
                   fill="url(#brassGradient)"
                   opacity="0.35"
+                  clipPath="url(#outerCaseClip)"
                 />
 
                 {hasCenterfirePrimer && cartridge.primer_pocket_dia > 0 && cartridge.primer_pocket_depth > 0 && (
@@ -1904,7 +2089,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                     y={centerY - (cartridge.primer_pocket_dia / 2) * scale}
                     width={cartridge.primer_pocket_depth * scale}
                     height={(cartridge.primer_pocket_dia / 2) * scale}
-                    fill="#090d14"
+                    fill="#111317"
                     stroke="var(--cad-cyan)"
                     strokeWidth="1"
                   />
@@ -1916,7 +2101,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                     y={centerY - (cartridge.flash_hole_dia / 2) * scale}
                     width={Math.max(0, cartridge.web_thickness - cartridge.primer_pocket_depth) * scale}
                     height={(cartridge.flash_hole_dia / 2) * scale}
-                    fill="#090d14"
+                    fill="#111317"
                     stroke="var(--cad-cyan)"
                     strokeWidth="1"
                   />
@@ -1926,7 +2111,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
 
                 <path
                   d={`${outerBottomPath} L ${pxMouth} ${centerY} Z`}
-                  fill="rgba(0, 210, 255, 0.05)"
+                  fill="rgba(79, 143, 214, 0.05)"
                   stroke="none"
                 />
 
@@ -2006,7 +2191,7 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
             {(activeDrawingMode === 'outline' || activeDrawingMode === 'chamber_fit') && (
               <path
                 d={outerClosedPath}
-                fill={activeDrawingMode === 'chamber_fit' ? 'rgba(0, 210, 255, 0.08)' : 'rgba(0, 210, 255, 0.04)'}
+                fill={activeDrawingMode === 'chamber_fit' ? 'rgba(79, 143, 214, 0.08)' : 'rgba(79, 143, 214, 0.04)'}
                 stroke="var(--cad-cyan)"
                 strokeWidth="1.8"
               />
@@ -2094,23 +2279,44 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
                     stroke="#485466"
                     strokeWidth="0.8"
                   />
-                  {renderDimensionBadge(
-                    originX + (datumHeadspace.datum_length * scale) / 2,
-                    centerY - (datumHeadspace.datum_diameter / 2) * scale - 28,
-                    `Datum Ø${fmt(datumHeadspace.datum_diameter)} @ ${fmt(datumHeadspace.datum_length)}`,
-                    'case_length',
-                    'SAAMI Datum Headspace',
-                    'L_datum',
-                    '#60a5fa',
-                    false,
-                    'middle'
-                  )}
+                  {(() => {
+                    const datumText = `Datum Ø${fmt(datumHeadspace.datum_diameter)} @ ${fmt(datumHeadspace.datum_length)}`;
+                    const datumX = originX + (datumHeadspace.datum_length * scale) / 2;
+                    const datumY = centerY - (datumHeadspace.datum_diameter / 2) * scale - 28;
+                    const pillW = Math.max(120, datumText.length * 7.2 + 16);
+                    return (
+                      <g>
+                        <title>Derived SAAMI headspace datum reference (adjust Body Length L₁ or Shoulder Angle α to shift)</title>
+                        <rect
+                          x={datumX - pillW / 2}
+                          y={datumY - 11}
+                          width={pillW}
+                          height={20}
+                          rx="4"
+                          fill="rgba(13, 17, 23, 0.9)"
+                          stroke="#60a5fa"
+                          strokeWidth="1"
+                        />
+                        <text
+                          x={datumX}
+                          y={datumY + 3}
+                          fill="#60a5fa"
+                          fontSize="11"
+                          fontWeight="600"
+                          fontFamily="var(--font-mono)"
+                          textAnchor="middle"
+                        >
+                          {datumText}
+                        </text>
+                      </g>
+                    );
+                  })()}
                 </g>
               )}
 
               {/* C.I.P. Delta L Safety Margin Callout */}
               {activeStandard === 'cip' && (
-                <g id="cip-delta-l-badge" transform={`translate(${originX + 15}, ${centerY + rRim + 95})`}>
+                <g id="cip-delta-l-badge" transform={`translate(${originX + 15}, ${centerY + rRim + 114})`}>
                   <rect
                     x="0"
                     y="0"
@@ -2194,38 +2400,46 @@ export const BlueprintCanvas: React.FC<BlueprintCanvasProps> = ({
               </g>
 
               {/* 4. Shoulder Start Diameter (P2) Callout */}
-              {!isStraightWall(cartridge) && (
-                <g>
-                  <line x1={pxShoulderStart} y1={centerY - (cartridge.shoulder_start_diameter / 2) * scale} x2={pxShoulderStart} y2={centerY - rRim - 15} stroke="#485466" strokeWidth="0.8" />
-                  {renderDimensionBadge(
-                    pxShoulderStart,
-                    centerY - rRim - 25,
-                    getBadgeText('shoulder_start_diameter', cartridge.shoulder_start_diameter, 'P₂', 'P₂', 'diameter'),
-                    'shoulder_start_diameter',
-                    'Shoulder Base Diameter',
-                    'P₂',
-                    'var(--cad-cyan)',
-                    false,
-                    'middle'
-                  )}
-                </g>
-              )}
+              {!isStraightWall(cartridge) && (() => {
+                const tightNeck = pxMouth - pxShoulderStart < 110;
+                return (
+                  <g>
+                    <line x1={pxShoulderStart} y1={centerY - (cartridge.shoulder_start_diameter / 2) * scale} x2={pxShoulderStart} y2={centerY - rRim - 15} stroke="#485466" strokeWidth="0.8" />
+                    {renderDimensionBadge(
+                      tightNeck ? pxShoulderStart - 4 : pxShoulderStart,
+                      centerY - rRim - 25,
+                      getBadgeText('shoulder_start_diameter', cartridge.shoulder_start_diameter, 'P₂', 'P₂', 'diameter'),
+                      'shoulder_start_diameter',
+                      'Shoulder Base Diameter',
+                      'P₂',
+                      'var(--cad-cyan)',
+                      false,
+                      tightNeck ? 'end' : 'middle'
+                    )}
+                  </g>
+                );
+              })()}
 
               {/* 5. Neck Mouth Diameter (H2) Callout */}
-              <g>
-                <line x1={pxMouth} y1={centerY - (cartridge.neck_diameter_mouth / 2) * scale} x2={pxMouth} y2={centerY - rRim - 15} stroke="#485466" strokeWidth="0.8" />
-                {renderDimensionBadge(
-                  pxMouth,
-                  centerY - rRim - 25,
-                  getBadgeText('neck_diameter_mouth', cartridge.neck_diameter_mouth, 'H₂', 'H₂', 'diameter'),
-                  'neck_diameter_mouth',
-                  'Neck Mouth Diameter',
-                  'H₂',
-                  'var(--cad-cyan)',
-                  false,
-                  'middle'
-                )}
-              </g>
+              {(() => {
+                const tightNeck = !isStraightWall(cartridge) && pxMouth - pxShoulderStart < 110;
+                return (
+                  <g>
+                    <line x1={pxMouth} y1={centerY - (cartridge.neck_diameter_mouth / 2) * scale} x2={pxMouth} y2={centerY - rRim - 15} stroke="#485466" strokeWidth="0.8" />
+                    {renderDimensionBadge(
+                      tightNeck ? pxMouth + 4 : pxMouth,
+                      centerY - rRim - 25,
+                      getBadgeText('neck_diameter_mouth', cartridge.neck_diameter_mouth, 'H₂', 'H₂', 'diameter'),
+                      'neck_diameter_mouth',
+                      'Neck Mouth Diameter',
+                      'H₂',
+                      'var(--cad-cyan)',
+                      false,
+                      tightNeck ? 'start' : 'middle'
+                    )}
+                  </g>
+                );
+              })()}
 
               {/* 6. Bullet Diameter (G1) Callout */}
               {activeShowBullet && (

@@ -1,6 +1,7 @@
 import { CartridgeSpec } from '../types/cartridge';
 import { calculateVolumetrics } from './volumetrics';
 import { CALIBER_PRESETS, CaliberCategory } from '../data/bullets';
+import { effectiveSeatingDepth, effectiveShoulderLength, isStraightWall } from '../engine';
 
 export interface CaliberOption {
   inches: number;
@@ -80,6 +81,25 @@ export function transformNeckCaliber(
 
   // Ensure shoulder start diameter P2 is safely larger than new neck base
   const newShoulderStart = Math.max(parent.shoulder_start_diameter, newNeckBase + 0.025);
+  const newShoulderAngle = isStraightWall(parent)
+    ? newShoulderStart > newNeckBase + 0.005
+      ? 25.0
+      : 0
+    : parent.shoulder_angle;
+
+  const deltaR = Math.max(0, (newShoulderStart - newNeckBase) / 2);
+  const newShoulderLength =
+    newShoulderAngle > 0.5 && deltaR > 0.001
+      ? Math.round((deltaR / Math.tan((newShoulderAngle * Math.PI) / 180)) * 10000) / 10000
+      : 0;
+
+  const minNeckLen =
+    newShoulderAngle > 0.5 ? Math.min(Math.max(0.12, newDia * 0.8), parent.case_length * 0.25) : 0;
+  const maxBodyLen = Math.max(
+    parent.web_thickness + 0.15,
+    parent.case_length - newShoulderLength - minNeckLen
+  );
+  const newBodyLength = Math.round(Math.min(parent.body_length, maxBodyLen) * 10000) / 10000;
 
   const newSeatingDepth = targetCaliber.typicalSeatingDepth;
   const newCoal = Math.round((parent.case_length + targetCaliber.typicalBulletLength - newSeatingDepth) * 1000) / 1000;
@@ -91,6 +111,7 @@ export function transformNeckCaliber(
     id: `wildcat_${parent.id}_to_${targetCaliber.inches.toString().replace('.', '')}`,
     name: generatedName,
     standard: 'Wildcat',
+    parent_case: parent.name,
     bullet_diameter: newDia,
     bullet_length: targetCaliber.typicalBulletLength,
     bullet_weight_grains: targetCaliber.typicalWeightGrains,
@@ -98,8 +119,17 @@ export function transformNeckCaliber(
     neck_diameter_mouth: newNeckMouth,
     neck_diameter_base: newNeckBase,
     shoulder_start_diameter: newShoulderStart,
+    shoulder_angle: newShoulderAngle,
+    shoulder_length: newShoulderLength,
+    body_length: newBodyLength,
     seating_depth: newSeatingDepth,
-    coal: newCoal
+    coal: newCoal,
+    bullet_profile: undefined,
+    bore_diameter: undefined,
+    groove_diameter: undefined,
+    datum_diameter: undefined,
+    freebore_length: undefined,
+    chamber_overrides: undefined,
   };
 
   // Check forming requirements
@@ -187,18 +217,31 @@ export function transformAckleyFireform(
   blowoutInches: number = 0.012,
   customName?: string
 ): WildcatTransformResult {
-  // Straighten body taper: P2 increases toward P1
-  const maxP2 = Math.round((parent.base_diameter - 0.005) * 1000) / 1000;
-  const newP2 = Math.min(maxP2, Math.round((parent.shoulder_start_diameter + blowoutInches) * 1000) / 1000);
-
-  // Extend body length slightly, sharp shoulder reduces shoulder length
-  const bodyExtend = 0.035;
-  const newBodyLen = Math.round((parent.body_length + bodyExtend) * 1000) / 1000;
-  const newShoulderLen = Math.round(Math.max(0.045, (parent.shoulder_length * 0.5)) * 1000) / 1000;
-
-  // Fireforming length draw: expanding brass into a 40° shoulder draws metal, reducing case length slightly
+  // Fireforming length draw: expanding brass into a sharp shoulder draws metal, reducing case length slightly
   const drawShrinkage = 0.008;
-  const newCaseLen = Math.round((parent.case_length - drawShrinkage) * 1000) / 1000;
+  const newCaseLen = Math.round(Math.max(parent.web_thickness + 0.25, parent.case_length - drawShrinkage) * 10000) / 10000;
+
+  // Straighten body taper: P2 increases toward P1
+  const neckBase = parent.neck_diameter_base || parent.neck_diameter_mouth;
+  const maxP2 = Math.round((parent.base_diameter - 0.005) * 10000) / 10000;
+  const newP2 = Math.min(maxP2, Math.round((parent.shoulder_start_diameter + blowoutInches) * 10000) / 10000);
+
+  // Preserve neck-shoulder junction L2 while trigonometrically shortening the sharper shoulder
+  const straightWall = isStraightWall(parent) || newP2 <= neckBase + 0.002;
+  const deltaR = Math.max(0, (newP2 - neckBase) / 2);
+  const newShoulderLen =
+    !straightWall && targetAngle > 0.5 && deltaR > 0.001
+      ? Math.round((deltaR / Math.tan((targetAngle * Math.PI) / 180)) * 10000) / 10000
+      : 0;
+
+  const parentL2 = parent.body_length + effectiveShoulderLength(parent);
+  const minNeckLen = straightWall ? 0 : Math.min(Math.max(0.10, parent.bullet_diameter * 0.6), newCaseLen * 0.22);
+  const targetL2 = straightWall ? newCaseLen : Math.min(parentL2, newCaseLen - minNeckLen);
+  const newBodyLen =
+    Math.round(Math.max(parent.web_thickness + 0.15, targetL2 - newShoulderLen) * 10000) / 10000;
+
+  const seatDepth = effectiveSeatingDepth(parent);
+  const newCoal = Math.round((newCaseLen + parent.bullet_length - seatDepth) * 10000) / 10000;
 
   const generatedName = customName || `${parent.name.replace(/\s*\(.*\)/, '')} AI ${targetAngle}°`;
 
@@ -207,11 +250,16 @@ export function transformAckleyFireform(
     id: `wildcat_${parent.id}_ai_${targetAngle}`,
     name: generatedName,
     standard: 'Wildcat',
-    shoulder_angle: targetAngle,
+    parent_case: parent.name,
+    shoulder_angle: straightWall ? parent.shoulder_angle : targetAngle,
     shoulder_start_diameter: newP2,
     body_length: newBodyLen,
     shoulder_length: newShoulderLen,
     case_length: newCaseLen,
+    seating_depth: Math.round(seatDepth * 10000) / 10000,
+    coal: newCoal,
+    datum_diameter: undefined,
+    chamber_overrides: undefined,
   };
 
   const formingSteps: FormingStep[] = [
@@ -267,16 +315,26 @@ export function transformActionTruncation(
   }
 
   const excess = parent.coal - targetAction.maxCoal;
-  const newCaseLen = Math.round(Math.max(0.800, parent.case_length - excess) * 1000) / 1000;
-  const newBodyLen = Math.round(Math.max(0.500, parent.body_length - excess) * 1000) / 1000;
+  const straightWall = isStraightWall(parent);
+  const shLen = straightWall ? 0 : effectiveShoulderLength(parent);
+  const minNeckLen = straightWall ? 0 : Math.min(Math.max(0.10, parent.bullet_diameter * 0.65), parent.case_length * 0.2);
+  const minCaseLen = Math.max(0.800, parent.web_thickness + 0.15 + shLen + minNeckLen);
+  const newCaseLen = Math.round(Math.max(minCaseLen, parent.case_length - excess) * 10000) / 10000;
+  const maxBodyLen = Math.max(parent.web_thickness + 0.15, newCaseLen - shLen - minNeckLen);
+  const newBodyLen = Math.round(Math.min(maxBodyLen, Math.max(parent.web_thickness + 0.15, parent.body_length - excess)) * 10000) / 10000;
+  const newSeatingDepth = Math.round(Math.max(0.05, newCaseLen + parent.bullet_length - targetAction.maxCoal) * 10000) / 10000;
 
   return {
     ...parent,
     id: `wildcat_${parent.id}_${targetAction.id}`,
     name: `${parent.name.replace(/\s*\(.*\)/, '')} (${targetAction.name})`,
     standard: 'Wildcat',
+    parent_case: parent.name,
     case_length: newCaseLen,
     body_length: newBodyLen,
-    coal: targetAction.maxCoal
+    seating_depth: newSeatingDepth,
+    coal: targetAction.maxCoal,
+    datum_diameter: undefined,
+    chamber_overrides: undefined,
   };
 }

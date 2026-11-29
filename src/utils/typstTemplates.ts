@@ -1,7 +1,10 @@
 import { CartridgeSpec, ReamerSpec } from '../types/cartridge';
+import { calculateDatumHeadspace } from '../engine';
 
 function escapeTypst(value: string): string {
-  return value.replace(/([\\#*_$<>\[\]@`])/g, '\\$1');
+  return value
+    .replace(/([\\#*_$<>\[\]@`="])/g, '\\$1')
+    .replace(/\/\//g, '/\\/');
 }
 
 const TYPST_FOOTER = `context [
@@ -23,6 +26,8 @@ export function generateReamerTypst(cartridge: CartridgeSpec, reamer: ReamerSpec
   const safeStandard = escapeTypst(cartridge.standard);
   const safeDesigner = escapeTypst(cartridge.designer || 'Custom Wildcatting Dept.');
   const safeMfg = escapeTypst(manufacturer);
+  const datum = calculateDatumHeadspace(cartridge);
+  const chamberBodyLen = cartridge.body_length + reamer.headspace_clearance;
   const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return `
@@ -103,17 +108,17 @@ export function generateReamerTypst(cartridge: CartridgeSpec, reamer: ReamerSpec
   inset: (x: 6pt, y: 6pt),
   [*Chamber / Reamer Station*], [*Symbol*], [*Inches (in)*], [*Metric (mm)*], [*Toolmaker Notes*],
   
-  [Pilot Diameter (Live Bushing)], [D_pilot], [${reamer.pilot_diameter.toFixed(4)}"], [${(reamer.pilot_diameter * 25.4).toFixed(3)} mm], [Nominal bore bore/groove ride],
-  [Chamber Rim Diameter], [R1_ch], [${reamer.chamber_rim_dia.toFixed(4)}"], [${(reamer.chamber_rim_dia * 25.4).toFixed(3)} mm], [Clearance fit over cartridge rim],
-  [Rim / Belt Recess Depth], [t_ch], [${reamer.chamber_rim_depth.toFixed(4)}"], [${(reamer.chamber_rim_depth * 25.4).toFixed(3)} mm], [Nominal headspace depth control],
-  [Chamber Base Diameter], [P1_ch], [${reamer.chamber_base_dia.toFixed(4)}"], [${(reamer.chamber_base_dia * 25.4).toFixed(3)} mm], [0.200" forward of breech face],
-  [Chamber Shoulder Diameter], [P2_ch], [${reamer.chamber_shoulder_dia.toFixed(4)}"], [${(reamer.chamber_shoulder_dia * 25.4).toFixed(3)} mm], [Shoulder body junction],
-  [Chamber Neck Diameter], [H1/H2_ch], [${reamer.chamber_neck_dia.toFixed(4)}"], [${(reamer.chamber_neck_dia * 25.4).toFixed(3)} mm], [Radial case release clearance],
-  [Chamber Body Length], [L1_ch], [${cartridge.body_length.toFixed(4)}"], [${(cartridge.body_length * 25.4).toFixed(3)} mm], [Breech to shoulder datum junction],
-  [Chamber Total Case Length], [L3_ch], [${reamer.chamber_length.toFixed(4)}"], [${(reamer.chamber_length * 25.4).toFixed(3)} mm], [Breech to chamber case mouth stop],
-  [Freebore (Throat) Diameter], [G1_throat], [${reamer.freebore_dia.toFixed(4)}"], [${(reamer.freebore_dia * 25.4).toFixed(3)} mm], [Bullet diameter + 0.0005" ride],
-  [Freebore (Throat) Length], [L_freebore], [${reamer.freebore_length.toFixed(4)}"], [${(reamer.freebore_length * 25.4).toFixed(3)} mm], [Parallel cylindrical bullet throat],
-  [Leade / Forcing Cone Angle], [beta_leade], [${reamer.leade_angle_deg.toFixed(2)} deg], [${reamer.leade_angle_deg.toFixed(2)} deg], [Half-angle transition to rifling]
+  [Pilot Diameter (Live Bushing)], [\`D_pilot\`], [${reamer.pilot_diameter.toFixed(4)}"], [${(reamer.pilot_diameter * 25.4).toFixed(3)} mm], [Nominal bore / pilot bushing ride],
+  [Chamber Rim Diameter], [\`R1_ch\`], [${reamer.chamber_rim_dia.toFixed(4)}"], [${(reamer.chamber_rim_dia * 25.4).toFixed(3)} mm], [Clearance fit over cartridge rim],
+  [Rim / Belt Recess Depth], [\`t_ch\`], [${reamer.chamber_rim_depth.toFixed(4)}"], [${(reamer.chamber_rim_depth * 25.4).toFixed(3)} mm], [Nominal headspace depth control],
+  [Chamber Base Diameter], [\`P1_ch\`], [${reamer.chamber_base_dia.toFixed(4)}"], [${(reamer.chamber_base_dia * 25.4).toFixed(3)} mm], [0.200" forward of breech face],
+  [Chamber Shoulder Diameter], [\`P2_ch\`], [${reamer.chamber_shoulder_dia.toFixed(4)}"], [${(reamer.chamber_shoulder_dia * 25.4).toFixed(3)} mm], [Shoulder body junction],
+  [Chamber Neck Diameter], [\`H1/H2_ch\`], [${reamer.chamber_neck_dia.toFixed(4)}"], [${(reamer.chamber_neck_dia * 25.4).toFixed(3)} mm], [Radial case release clearance],
+  [Chamber Body Length], [\`L1_ch\`], [${chamberBodyLen.toFixed(4)}"], [${(chamberBodyLen * 25.4).toFixed(3)} mm], [Breech to shoulder datum junction],
+  [Chamber Total Case Length], [\`L3_ch\`], [${reamer.chamber_length.toFixed(4)}"], [${(reamer.chamber_length * 25.4).toFixed(3)} mm], [Breech to chamber case mouth stop],
+  [Freebore (Throat) Diameter], [\`G1_throat\`], [${reamer.freebore_dia.toFixed(4)}"], [${(reamer.freebore_dia * 25.4).toFixed(3)} mm], [Bullet diameter + clearance ride],
+  [Freebore (Throat) Length], [\`L_freebore\`], [${reamer.freebore_length.toFixed(4)}"], [${(reamer.freebore_length * 25.4).toFixed(3)} mm], [Parallel cylindrical bullet throat],
+  [Leade / Forcing Cone Angle], [\`beta_leade\`], [${reamer.leade_angle_deg.toFixed(2)} deg], [${reamer.leade_angle_deg.toFixed(2)} deg], [Half-angle transition to rifling]
 )
 
 #v(12pt)
@@ -144,7 +149,7 @@ export function generateReamerTypst(cartridge: CartridgeSpec, reamer: ReamerSpec
   #text(size: 8.5pt, fill: rgb("#713f12"))[
     1. Grind all reamer cutting flutes with spiral relief to ensure chip evacuation during barrel chambering. \\
     2. Pilot must accept interchangeable floating bushings sized in 0.0002" increments. \\
-    3. Chamber depth must be headspaced using Go / No-Go gauges referenced to datum diameter: ${cartridge.shoulder_start_diameter.toFixed(3)}".
+    3. Chamber depth must be headspaced using Go / No-Go gauges referenced to datum diameter: ${datum.datum_diameter.toFixed(4)}".
   ]
 ]
 `;

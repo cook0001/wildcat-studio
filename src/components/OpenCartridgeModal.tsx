@@ -104,14 +104,14 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
           case 'SMALL': // .17 - .243 (up to 6mm)
             if (dia > 0.244) return false;
             break;
-          case 'MEDIUM_6_65': // 6mm - 6.5mm (.243 - .264)
-            if (dia < 0.243 || dia > 0.265) return false;
+          case 'MEDIUM_6_65': // 6mm - 6.5mm (.243 - .270)
+            if (dia < 0.243 || dia >= 0.270) return false;
             break;
-          case 'MEDIUM_7_30': // 7mm - .308 (.277 - .308)
-            if (dia < 0.270 || dia > 0.312) return false;
+          case 'MEDIUM_7_30': // 7mm - 8mm (.270 - .330)
+            if (dia < 0.270 || dia >= 0.330) return false;
             break;
-          case 'LARGE_338_375': // .338 - .375
-            if (dia < 0.330 || dia > 0.376) return false;
+          case 'LARGE_338_375': // .338 - .399
+            if (dia < 0.330 || dia >= 0.400) return false;
             break;
           case 'BIG_BORE': // .400+
             if (dia < 0.400) return false;
@@ -190,8 +190,11 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
       try {
         const parsed = parseWildcatSpec(content);
         if (parsed) {
-          onImportCartridge?.(parsed);
-          onSelectCartridge(parsed);
+          if (onImportCartridge) {
+            onImportCartridge(parsed);
+          } else {
+            onSelectCartridge(parsed);
+          }
           onClose();
         } else {
           showError('Import Failed', `Could not parse "${file.name}" as a supported cartridge specification.`);
@@ -251,15 +254,15 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
           width={width}
           height={height}
           style={{
-            background: 'linear-gradient(180deg, #0f172a 0%, #090d16 100%)',
+            background: '#13161c',
             borderRadius: '6px',
-            border: '1px solid rgba(0, 210, 255, 0.22)',
+            border: '1px solid rgba(79, 143, 214, 0.22)',
             boxShadow: 'inset 0 0 12px rgba(0, 0, 0, 0.5)'
           }}
         >
           <defs>
             <pattern id="previewGridLB" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(38, 51, 74, 0.35)" strokeWidth="0.75" />
+              <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(43, 49, 61, 0.35)" strokeWidth="0.75" />
             </pattern>
             <linearGradient id="lbPreviewGradient" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#374151" />
@@ -275,7 +278,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
             y1={centerY}
             x2={Math.min(width - 4, tipX + 16)}
             y2={centerY}
-            stroke="rgba(0, 210, 255, 0.45)"
+            stroke="rgba(79, 143, 214, 0.45)"
             strokeDasharray="5,3"
             strokeWidth="1"
           />
@@ -349,16 +352,16 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
         width={width}
         height={height}
         style={{
-          background: 'linear-gradient(180deg, #0f172a 0%, #090d16 100%)',
+          background: '#13161c',
           borderRadius: '6px',
-          border: '1px solid rgba(0, 210, 255, 0.22)',
+          border: '1px solid rgba(79, 143, 214, 0.22)',
           boxShadow: 'inset 0 0 12px rgba(0, 0, 0, 0.5)'
         }}
       >
         <defs>
           {/* Engineering Blueprint Grid */}
           <pattern id="previewGrid" width="10" height="10" patternUnits="userSpaceOnUse">
-            <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(38, 51, 74, 0.35)" strokeWidth="0.75" />
+            <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(43, 49, 61, 0.35)" strokeWidth="0.75" />
           </pattern>
           {/* Rich Polished Brass Gradient */}
           <linearGradient id="previewBrassGradient" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -385,7 +388,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
           y1={centerY}
           x2={Math.min(width - 4, tipX + 12)}
           y2={centerY}
-          stroke="rgba(0, 210, 255, 0.45)"
+          stroke="rgba(79, 143, 214, 0.45)"
           strokeDasharray="5,3"
           strokeWidth="1"
         />
@@ -439,7 +442,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
           maxWidth: '96vw',
           height: '740px',
           maxHeight: '92vh',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(0, 210, 255, 0.2)',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.9)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -611,8 +614,8 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
               { id: 'ALL', label: 'All Calibers' },
               { id: 'SMALL', label: '.17 - .243 (Small Bore)' },
               { id: 'MEDIUM_6_65', label: '6mm - 6.5mm' },
-              { id: 'MEDIUM_7_30', label: '7mm - .30 cal' },
-              { id: 'LARGE_338_375', label: '.338 - .375' },
+              { id: 'MEDIUM_7_30', label: '7mm - 8mm (.270 - .329)' },
+              { id: 'LARGE_338_375', label: '.338 - .399' },
               { id: 'BIG_BORE', label: '.400+ (Big Bore)' },
             ].map((pill) => {
               const active = selectedCaliberFilter === pill.id;
@@ -621,7 +624,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
                   key={pill.id}
                   onClick={() => setSelectedCaliberFilter(pill.id)}
                   style={{
-                    background: active ? 'rgba(0, 210, 255, 0.2)' : 'var(--bg-tertiary)',
+                    background: active ? 'rgba(79, 143, 214, 0.2)' : 'var(--bg-tertiary)',
                     border: `1px solid ${active ? 'var(--cad-cyan)' : 'var(--border-color)'}`,
                     color: active ? '#fff' : 'var(--text-muted)',
                     padding: '3px 8px',
@@ -778,7 +781,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
                       }}
                       style={{
                         padding: '6px 14px',
-                        background: 'rgba(0, 210, 255, 0.12)',
+                        background: 'rgba(79, 143, 214, 0.12)',
                         border: '1px solid var(--cad-cyan)',
                         borderRadius: '4px',
                         color: 'var(--cad-cyan)',
@@ -813,7 +816,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
                         padding: '8px 14px',
                         borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
                         background: isHighlighted
-                          ? 'rgba(0, 210, 255, 0.15)'
+                          ? 'rgba(79, 143, 214, 0.15)'
                           : isActive
                           ? 'rgba(255, 255, 255, 0.03)'
                           : 'transparent',
@@ -849,7 +852,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
                           <span
                             style={{
                               fontSize: '9px',
-                              background: 'rgba(0, 210, 255, 0.2)',
+                              background: 'rgba(79, 143, 214, 0.2)',
                               color: 'var(--cad-cyan)',
                               padding: '1px 4px',
                               borderRadius: '3px',
@@ -960,7 +963,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
                         background:
                           highlightedCartridge.standard === 'Wildcat'
                             ? 'rgba(240, 136, 62, 0.2)'
-                            : 'rgba(0, 210, 255, 0.2)',
+                            : 'rgba(79, 143, 214, 0.2)',
                         color:
                           highlightedCartridge.standard === 'Wildcat'
                             ? 'var(--cad-copper)'
@@ -1068,8 +1071,8 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
                 {highlightedVolumetrics && (
                   <div
                     style={{
-                      background: 'rgba(0, 210, 255, 0.05)',
-                      border: '1px solid rgba(0, 210, 255, 0.2)',
+                      background: 'rgba(79, 143, 214, 0.05)',
+                      border: '1px solid rgba(79, 143, 214, 0.2)',
                       borderRadius: '6px',
                       padding: '10px 12px',
                       display: 'grid',
@@ -1129,7 +1132,7 @@ export const OpenCartridgeModal: React.FC<OpenCartridgeModalProps> = ({
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '8px',
-                      boxShadow: '0 0 16px rgba(0, 210, 255, 0.4)',
+                      boxShadow: 'none',
                       transition: 'all 0.15s',
                     }}
                   >

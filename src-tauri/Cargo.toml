@@ -1,7 +1,7 @@
 [package]
 name = "wildcat-studio"
-version = "1.1.1"
-description = "Wildcat Studio - High-Performance Cartridge CAD & Ballistic Suite"
+version = "1.2.0"
+description = "Wildcat Studio - Desktop cartridge CAD and chamber reamer suite"
 authors = ["WildcatStudio"]
 edition = "2021"
 

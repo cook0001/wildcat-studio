@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CartridgeSpec } from '../types/cartridge';
-import { getInnerRadiusAt } from '../utils/volumetrics';
+import { getBulletRadiusAt, getInnerRadiusAt, resolveBulletProfile } from '../engine';
 import { Eye, Rotate3d, Download, ZoomIn, ZoomOut, Maximize2, X, Crosshair } from 'lucide-react';
 import { BULLET_OPTIONS, getBulletsForCaliber } from '../data/bullets';
 import { saveExportFile } from '../utils/fileExport';
@@ -42,7 +43,7 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const caseMeshRef = useRef<THREE.Mesh | null>(null);
-  const bulletMeshRef = useRef<THREE.Mesh | null>(null);
+  const bulletMeshesRef = useRef<THREE.Mesh[]>([]);
   const groupRef = useRef<THREE.Group | null>(null);
   const requestRenderRef = useRef<() => void>(() => {});
   const wireframeRef = useRef<boolean>(wireframe);
@@ -66,7 +67,7 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
       }
     }
     caseMeshRef.current = null;
-    bulletMeshRef.current = null;
+    bulletMeshesRef.current = [];
   };
 
   const onSelectBulletRef = useRef(onSelectBullet);
@@ -84,12 +85,10 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
       return;
     }
 
-    // Scene
     const scene = new THREE.Scene();
     sceneRef.current = scene;
-    scene.background = new THREE.Color(0x0a0d13);
+    scene.background = new THREE.Color(0x111317);
 
-    // Camera
     const camera = new THREE.PerspectiveCamera(
       45,
       currentMount.clientWidth / currentMount.clientHeight,
@@ -99,12 +98,13 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
     camera.position.set(3.5, 2.5, 4.5);
     cameraRef.current = camera;
 
-    // Renderer
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       rendererRef.current = renderer;
@@ -114,25 +114,31 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
       return;
     }
 
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    // Studio environment map for physically realistic brass, copper, and nickel reflections
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRenderTarget.texture;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
     scene.add(ambientLight);
 
-    const dirLight1 = new THREE.DirectionalLight(0xfffaed, 2.2);
-    dirLight1.position.set(5, 10, 7);
-    dirLight1.castShadow = true;
-    scene.add(dirLight1);
+    const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.8);
+    keyLight.position.set(5, 10, 7);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
 
-    const dirLight2 = new THREE.DirectionalLight(0x00d2ff, 1.2);
-    dirLight2.position.set(-5, -2, -5);
-    scene.add(dirLight2);
+    const fillLight = new THREE.DirectionalLight(0xdbe8f8, 0.85);
+    fillLight.position.set(-5, -2, -5);
+    scene.add(fillLight);
 
-    const pointLight = new THREE.PointLight(0xffffff, 1.0, 10);
-    pointLight.position.set(0, 3, 2);
-    scene.add(pointLight);
+    const rimLight = new THREE.PointLight(0xffffff, 0.7, 14);
+    rimLight.position.set(0, 3.5, 2.5);
+    scene.add(rimLight);
 
-    // Subtle reflective grid
-    const grid = new THREE.GridHelper(10, 20, 0x26334a, 0x161f2e);
+    const grid = new THREE.GridHelper(10, 20, 0x2b313d, 0x1a1e26);
     grid.position.y = -1.2;
     scene.add(grid);
 
@@ -184,12 +190,12 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
     };
 
     const handleCanvasHover = (e: MouseEvent) => {
-      if (isMouseDown || !bulletMeshRef.current || !cameraRef.current) return;
+      if (isMouseDown || bulletMeshesRef.current.length === 0 || !cameraRef.current) return;
       const rect = dom.getBoundingClientRect();
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, cameraRef.current);
-      const hit = raycaster.intersectObject(bulletMeshRef.current).length > 0;
+      const hit = raycaster.intersectObjects(bulletMeshesRef.current, false).length > 0;
       dom.style.cursor = hit ? 'pointer' : 'default';
       setIsHoveringBullet3D(hit);
     };
@@ -213,12 +219,12 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
       if (!isMouseDown) return;
       isMouseDown = false;
       const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-      if (dist < 6 && bulletMeshRef.current && cameraRef.current) {
+      if (dist < 6 && bulletMeshesRef.current.length > 0 && cameraRef.current) {
         const rect = dom.getBoundingClientRect();
         mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(mouse, cameraRef.current);
-        if (raycaster.intersectObject(bulletMeshRef.current).length > 0) {
+        if (raycaster.intersectObjects(bulletMeshesRef.current, false).length > 0) {
           setIsBulletHUDOpen(true);
           onSelectBulletRef.current?.();
         }
@@ -243,17 +249,32 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
 
     requestRender();
 
+    let resizeRafId: number | null = null;
     const handleResize = () => {
       if (!currentMount || !renderer || currentMount.clientWidth === 0 || currentMount.clientHeight === 0) return;
       camera.aspect = currentMount.clientWidth / currentMount.clientHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
+      renderer.setSize(currentMount.clientWidth, currentMount.clientHeight, false);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.display = 'block';
       requestRender();
     };
-    window.addEventListener('resize', handleResize);
+    const scheduleResize = () => {
+      if (resizeRafId !== null) return;
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = null;
+        handleResize();
+      });
+    };
+    window.addEventListener('resize', scheduleResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleResize) : null;
+    resizeObserver?.observe(currentMount);
 
     return () => {
       if (animId !== null) cancelAnimationFrame(animId);
+      if (resizeRafId !== null) cancelAnimationFrame(resizeRafId);
       requestRenderRef.current = () => {};
       dom.removeEventListener('mousedown', handleMouseDown);
       dom.removeEventListener('mousemove', handleCanvasHover);
@@ -261,8 +282,11 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
       window.removeEventListener('mousemove', handleWindowDragMove);
       window.removeEventListener('mouseup', handleMouseUp);
       dom.removeEventListener('wheel', handleWheel);
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', scheduleResize);
+      resizeObserver?.disconnect();
       disposeGroupChildren(groupRef.current);
+      scene.environment = null;
+      envRenderTarget.dispose();
       grid.geometry.dispose();
       if (Array.isArray(grid.material)) {
         grid.material.forEach((m) => m.dispose());
@@ -409,15 +433,16 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
         group.add(projMesh);
       }
     } else {
-      const { caseGeo, bulletGeo } = buildCaseAndBulletGeometries(cartridge, phiLength);
+      const { caseGeo, bulletGeo, polymerTipGeo } = buildCaseAndBulletGeometries(cartridge, phiLength);
+      const bulletProfile = resolveBulletProfile(cartridge);
       const zBulletBase = cartridge.coal - cartridge.bullet_length;
       const rBullet = cartridge.bullet_diameter / 2;
-      const bSteps = 40;
+      const bSteps = 48;
 
       const brassMaterial = new THREE.MeshStandardMaterial({
-        color: 0xd4af37,
-        roughness: 0.22,
-        metalness: 0.92,
+        color: 0xd4b054,
+        roughness: 0.24,
+        metalness: 0.90,
         wireframe: wireframeRef.current,
         side: THREE.DoubleSide,
       });
@@ -427,49 +452,81 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
       group.add(caseMesh);
       caseMeshRef.current = caseMesh;
 
-      const copperMaterial = new THREE.MeshStandardMaterial({
-        color: 0xb87333,
-        roughness: 0.30,
-        metalness: 0.88,
+      const bulletColor =
+        bulletProfile.material === 'solid_brass'
+          ? 0xd6b458
+          : bulletProfile.material === 'monolithic_copper'
+          ? 0xc97338
+          : 0xc47238;
+      const bulletRoughness =
+        bulletProfile.material === 'solid_brass'
+          ? 0.22
+          : bulletProfile.material === 'monolithic_copper'
+          ? 0.25
+          : 0.27;
+
+      const bulletMaterial = new THREE.MeshStandardMaterial({
+        color: bulletColor,
+        roughness: bulletRoughness,
+        metalness: 0.87,
         wireframe: wireframeRef.current,
         side: THREE.DoubleSide,
       });
 
-      const bulletMesh = new THREE.Mesh(bulletGeo, copperMaterial);
+      const bulletMesh = new THREE.Mesh(bulletGeo, bulletMaterial);
       bulletMesh.rotation.z = Math.PI / 2;
       group.add(bulletMesh);
-      bulletMeshRef.current = bulletMesh;
+      const pickableBulletMeshes: THREE.Mesh[] = [bulletMesh];
+
+      if (polymerTipGeo) {
+        const polymerTipMat = new THREE.MeshStandardMaterial({
+          color: 0xc83e2b,
+          roughness: 0.38,
+          metalness: 0.04,
+          wireframe: wireframeRef.current,
+          side: THREE.DoubleSide,
+        });
+        const polymerTipMesh = new THREE.Mesh(polymerTipGeo, polymerTipMat);
+        polymerTipMesh.rotation.z = Math.PI / 2;
+        group.add(polymerTipMesh);
+        pickableBulletMeshes.push(polymerTipMesh);
+      }
+      bulletMeshesRef.current = pickableBulletMeshes;
+
+      // Render seated nickel-plated primer cup in both solid (headstamp face) and cutaway modes
+      if (cartridge.rim_type !== 'rimfire' && cartridge.primer_pocket_dia > 0 && cartridge.primer_pocket_depth > 0) {
+        const primerPoints: THREE.Vector2[] = [];
+        const rPrimer = Math.max(0.01, Math.min(cartridge.primer_pocket_dia / 2 - 0.001, cartridge.base_diameter / 4));
+        const pDepth = Math.min(cartridge.primer_pocket_depth, cartridge.web_thickness * 0.88);
+        const zFace = 0.003; // Slight realistic recess below bolt face
+        const edgeBevel = Math.min(0.006, rPrimer * 0.12);
+        primerPoints.push(new THREE.Vector2(0, zOffset + zFace));
+        primerPoints.push(new THREE.Vector2(Math.max(0.005, rPrimer - edgeBevel), zOffset + zFace));
+        primerPoints.push(new THREE.Vector2(rPrimer, zOffset + zFace + edgeBevel * 0.8));
+        primerPoints.push(new THREE.Vector2(rPrimer, zOffset + pDepth));
+        primerPoints.push(new THREE.Vector2(0, zOffset + pDepth));
+
+        const primerGeo = new THREE.LatheGeometry(primerPoints, 40, 0, phiLength);
+        primerGeo.computeVertexNormals();
+        const primerMat = new THREE.MeshStandardMaterial({
+          color: 0xcfd4dc,
+          roughness: 0.24,
+          metalness: 0.88,
+          wireframe: wireframeRef.current,
+          side: THREE.DoubleSide,
+        });
+        const primerMesh = new THREE.Mesh(primerGeo, primerMat);
+        primerMesh.rotation.z = Math.PI / 2;
+        group.add(primerMesh);
+      }
 
       if (isCutaway3D) {
-        if (cartridge.rim_type !== 'rimfire' && cartridge.primer_pocket_dia > 0 && cartridge.primer_pocket_depth > 0) {
-          const primerPoints: THREE.Vector2[] = [];
-          const rPrimer = Math.min(cartridge.primer_pocket_dia / 2, cartridge.base_diameter / 4);
-          const pDepth = Math.min(cartridge.primer_pocket_depth, cartridge.web_thickness * 0.85);
-          primerPoints.push(new THREE.Vector2(0, zOffset));
-          primerPoints.push(new THREE.Vector2(rPrimer, zOffset));
-          primerPoints.push(new THREE.Vector2(rPrimer, zOffset + pDepth));
-          primerPoints.push(new THREE.Vector2(0, zOffset + pDepth));
-
-          const primerGeo = new THREE.LatheGeometry(primerPoints, 32, 0, phiLength);
-          primerGeo.computeVertexNormals();
-          const primerMat = new THREE.MeshStandardMaterial({
-            color: 0xd1d5db,
-            roughness: 0.28,
-            metalness: 0.82,
-            wireframe: wireframeRef.current,
-            side: THREE.DoubleSide,
-          });
-          const primerMesh = new THREE.Mesh(primerGeo, primerMat);
-          primerMesh.rotation.z = Math.PI / 2;
-          group.add(primerMesh);
-        }
-
         const webZ = cartridge.web_thickness;
         const zPowderTop = Math.max(webZ + 0.02, zBulletBase);
         if (zPowderTop > webZ) {
           const powderPoints: THREE.Vector2[] = [];
           powderPoints.push(new THREE.Vector2(0, webZ + zOffset));
-          const pSteps = 30;
+          const pSteps = 32;
           for (let i = 0; i <= pSteps; i++) {
             const z = webZ + (i / pSteps) * (zPowderTop - webZ);
             const r = Math.max(0, getInnerRadiusAt(cartridge, z) * 0.97);
@@ -477,12 +534,12 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
           }
           powderPoints.push(new THREE.Vector2(0, zPowderTop + zOffset));
 
-          const powderGeo = new THREE.LatheGeometry(powderPoints, 36, 0, phiLength);
+          const powderGeo = new THREE.LatheGeometry(powderPoints, 40, 0, phiLength);
           powderGeo.computeVertexNormals();
           const powderMat = new THREE.MeshStandardMaterial({
-            color: 0x1c232c,
-            roughness: 0.94,
-            metalness: 0.06,
+            color: 0x1c2026,
+            roughness: 0.92,
+            metalness: 0.05,
             wireframe: wireframeRef.current,
             side: THREE.DoubleSide,
           });
@@ -491,33 +548,43 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
           group.add(powderMesh);
         }
 
-        const leadPoints: THREE.Vector2[] = [];
-        const jacketThickness = 0.016;
-        const rLead = Math.max(0.01, rBullet - jacketThickness);
-        const zLeadBase = zBulletBase + 0.012;
-        leadPoints.push(new THREE.Vector2(0, zLeadBase + zOffset));
-        leadPoints.push(new THREE.Vector2(rLead, zLeadBase + zOffset));
-        leadPoints.push(new THREE.Vector2(rLead, cartridge.case_length + zOffset));
-        for (let i = 1; i <= bSteps; i++) {
-          const t = i / bSteps;
-          const z = cartridge.case_length + t * (cartridge.coal - cartridge.case_length - 0.02);
-          const r = rLead * Math.sqrt(Math.max(0, 1 - t * t * 0.95));
-          leadPoints.push(new THREE.Vector2(Math.max(0, r), z + zOffset));
-        }
-        leadPoints.push(new THREE.Vector2(0, cartridge.coal - 0.02 + zOffset));
+        const hasLeadCore =
+          bulletProfile.material !== 'monolithic_copper' &&
+          bulletProfile.material !== 'solid_brass';
 
-        const leadGeo = new THREE.LatheGeometry(leadPoints, 36, 0, phiLength);
-        leadGeo.computeVertexNormals();
-        const leadMat = new THREE.MeshStandardMaterial({
-          color: 0x64748b,
-          roughness: 0.65,
-          metalness: 0.45,
-          wireframe: wireframeRef.current,
-          side: THREE.DoubleSide,
-        });
-        const leadMesh = new THREE.Mesh(leadGeo, leadMat);
-        leadMesh.rotation.z = Math.PI / 2;
-        group.add(leadMesh);
+        if (hasLeadCore) {
+          const leadPoints: THREE.Vector2[] = [];
+          const jacketThickness = Math.min(0.015, rBullet * 0.15);
+          const xStart = Math.min(cartridge.bullet_length * 0.22, 0.014);
+          const cavityClearance = Math.max(
+            0.025,
+            bulletProfile.plastic_tip_length_in > 0.01 ? bulletProfile.plastic_tip_length_in + 0.02 : 0,
+            (bulletProfile.hollow_point_depth_in ?? 0) > 0.01 ? (bulletProfile.hollow_point_depth_in ?? 0) + 0.02 : 0
+          );
+          const xEnd = Math.max(xStart + 0.02, cartridge.bullet_length - cavityClearance);
+
+          leadPoints.push(new THREE.Vector2(0, zBulletBase + xStart + zOffset));
+          for (let i = 0; i <= bSteps; i++) {
+            const x = xStart + (i / bSteps) * (xEnd - xStart);
+            const rOuter = getBulletRadiusAt(cartridge, x, bulletProfile, false);
+            const r = Math.max(0, rOuter - jacketThickness);
+            leadPoints.push(new THREE.Vector2(r, zBulletBase + x + zOffset));
+          }
+          leadPoints.push(new THREE.Vector2(0, zBulletBase + xEnd + zOffset));
+
+          const leadGeo = new THREE.LatheGeometry(leadPoints, 40, 0, phiLength);
+          leadGeo.computeVertexNormals();
+          const leadMat = new THREE.MeshStandardMaterial({
+            color: 0x6b7280,
+            roughness: 0.62,
+            metalness: 0.48,
+            wireframe: wireframeRef.current,
+            side: THREE.DoubleSide,
+          });
+          const leadMesh = new THREE.Mesh(leadGeo, leadMat);
+          leadMesh.rotation.z = Math.PI / 2;
+          group.add(leadMesh);
+        }
       }
     }
     requestRenderRef.current();
@@ -594,193 +661,201 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
   };
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', background: '#0a0d13' }}>
-      {/* 3D Viewport Controls */}
+    <div style={{ position: 'relative', width: '100%', height: '100%', background: 'var(--bg-primary)', overflow: 'hidden' }}>
+      {/* Unified non-overlapping 3D top overlay bar */}
       <div style={{
         position: 'absolute',
-        top: '16px',
-        left: '16px',
+        top: '12px',
+        left: '12px',
+        right: '12px',
         zIndex: 10,
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
-        gap: '6px',
-        background: 'rgba(18, 23, 33, 0.85)',
-        WebkitBackdropFilter: 'blur(8px)',
-        backdropFilter: 'blur(8px)',
-        border: '1px solid var(--border-color)',
-        borderRadius: '6px',
-        padding: '6px 10px'
+        justifyContent: 'space-between',
+        gap: '8px',
+        pointerEvents: 'none',
       }}>
-        <button
-          onClick={() => setIsCutaway3D(!isCutaway3D)}
-          style={{
-            background: isCutaway3D ? 'var(--cad-cyan)' : 'var(--bg-tertiary)',
-            color: isCutaway3D ? '#0a0d13' : 'var(--text-primary)',
-            border: 'none',
-            borderRadius: '4px',
-            padding: '4px 8px',
-            fontSize: '11px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
-          }}
-        >
-          <Eye size={13} />
-          {isCutaway3D ? '3D Cutaway Active' : 'Solid Shell'}
-        </button>
+        <div style={{
+          pointerEvents: 'auto',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '6px',
+          background: 'rgba(22, 25, 31, 0.92)',
+          WebkitBackdropFilter: 'blur(8px)',
+          backdropFilter: 'blur(8px)',
+          border: '1px solid var(--border-color)',
+          borderRadius: '6px',
+          padding: '5px 8px',
+          maxWidth: '100%',
+        }}>
+          <button
+            onClick={() => setIsCutaway3D(!isCutaway3D)}
+            style={{
+              background: isCutaway3D ? 'var(--cad-cyan)' : 'var(--bg-tertiary)',
+              color: isCutaway3D ? '#111317' : 'var(--text-primary)',
+              border: 'none',
+              borderRadius: '4px',
+              padding: '4px 8px',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Eye size={13} />
+            {isCutaway3D ? 'Cutaway' : 'Solid'}
+          </button>
 
-        {isCutaway3D && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0 4px', borderLeft: '1px solid var(--border-color)', borderRight: '1px solid var(--border-color)' }}>
-            <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-              Slice: {Math.round((cutawaySlicePct / 100) * 180)}°
-            </span>
-            <input
-              type="range"
-              min="20"
-              max="100"
-              step="5"
-              value={cutawaySlicePct}
-              onChange={(e) => setCutawaySlicePct(Number(e.target.value))}
-              style={{
-                width: '65px',
-                height: '4px',
-                accentColor: 'var(--cad-cyan)',
-                cursor: 'pointer',
-              }}
-              title={`Cutaway slice angle: ${Math.round((cutawaySlicePct / 100) * 180)}°`}
-            />
-            <button
-              onClick={() => setCutawaySlicePct(50)}
-              style={{
-                background: cutawaySlicePct === 50 ? 'rgba(0, 210, 255, 0.2)' : 'transparent',
-                color: cutawaySlicePct === 50 ? 'var(--cad-cyan)' : 'var(--text-muted)',
-                border: 'none',
-                borderRadius: '3px',
-                fontSize: '9px',
-                padding: '2px 4px',
-                cursor: 'pointer',
-              }}
-            >
-              90°
-            </button>
-            <button
-              onClick={() => setCutawaySlicePct(100)}
-              style={{
-                background: cutawaySlicePct === 100 ? 'rgba(0, 210, 255, 0.2)' : 'transparent',
-                color: cutawaySlicePct === 100 ? 'var(--cad-cyan)' : 'var(--text-muted)',
-                border: 'none',
-                borderRadius: '3px',
-                fontSize: '9px',
-                padding: '2px 4px',
-                cursor: 'pointer',
-              }}
-            >
-              180°
-            </button>
-          </div>
-        )}
+          {isCutaway3D && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '0 4px', borderLeft: '1px solid var(--border-color)', borderRight: '1px solid var(--border-color)' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                {Math.round((cutawaySlicePct / 100) * 180)}°
+              </span>
+              <input
+                type="range"
+                min="20"
+                max="100"
+                step="5"
+                value={cutawaySlicePct}
+                onChange={(e) => setCutawaySlicePct(Number(e.target.value))}
+                style={{
+                  width: '56px',
+                  height: '4px',
+                  accentColor: 'var(--cad-cyan)',
+                  cursor: 'pointer',
+                }}
+                title={`Cutaway slice angle: ${Math.round((cutawaySlicePct / 100) * 180)}°`}
+              />
+              <button
+                onClick={() => setCutawaySlicePct(50)}
+                style={{
+                  background: cutawaySlicePct === 50 ? 'rgba(79, 143, 214, 0.2)' : 'transparent',
+                  color: cutawaySlicePct === 50 ? 'var(--cad-cyan)' : 'var(--text-muted)',
+                  border: 'none',
+                  borderRadius: '3px',
+                  fontSize: '9px',
+                  padding: '2px 4px',
+                  cursor: 'pointer',
+                }}
+              >
+                90°
+              </button>
+              <button
+                onClick={() => setCutawaySlicePct(100)}
+                style={{
+                  background: cutawaySlicePct === 100 ? 'rgba(79, 143, 214, 0.2)' : 'transparent',
+                  color: cutawaySlicePct === 100 ? 'var(--cad-cyan)' : 'var(--text-muted)',
+                  border: 'none',
+                  borderRadius: '3px',
+                  fontSize: '9px',
+                  padding: '2px 4px',
+                  cursor: 'pointer',
+                }}
+              >
+                180°
+              </button>
+            </div>
+          )}
 
-        <button
-          onClick={() => setWireframe(!wireframe)}
-          style={{
-            background: wireframe ? 'var(--cad-cyan)' : 'var(--bg-tertiary)',
-            color: wireframe ? '#0a0d13' : 'var(--text-primary)',
-            border: 'none',
-            borderRadius: '4px',
-            padding: '4px 8px',
-            fontSize: '11px',
-            fontWeight: 600,
-            cursor: 'pointer'
-          }}
-        >
-          {wireframe ? 'Mesh Grid' : 'Smooth Shading'}
-        </button>
+          <button
+            onClick={() => setWireframe(!wireframe)}
+            style={{
+              background: wireframe ? 'var(--cad-cyan)' : 'var(--bg-tertiary)',
+              color: wireframe ? '#111317' : 'var(--text-primary)',
+              border: 'none',
+              borderRadius: '4px',
+              padding: '4px 8px',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {wireframe ? 'Wireframe' : 'Shaded'}
+          </button>
 
-        <button
-          onClick={() => setRotationSpeed((s) => (s > 0 ? 0 : 0.003))}
-          style={{
-            background: rotationSpeed > 0 ? 'rgba(0, 210, 255, 0.2)' : 'var(--bg-tertiary)',
-            color: rotationSpeed > 0 ? 'var(--cad-cyan)' : 'var(--text-secondary)',
-            border: 'none',
-            borderRadius: '4px',
-            padding: '4px 8px',
-            fontSize: '11px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
-          }}
-        >
-          <Rotate3d size={13} />
-          {rotationSpeed > 0 ? 'Auto-Spin' : 'Paused'}
-        </button>
+          <button
+            onClick={() => setRotationSpeed((s) => (s > 0 ? 0 : 0.003))}
+            style={{
+              background: rotationSpeed > 0 ? 'rgba(79, 143, 214, 0.2)' : 'var(--bg-tertiary)',
+              color: rotationSpeed > 0 ? 'var(--cad-cyan)' : 'var(--text-secondary)',
+              border: 'none',
+              borderRadius: '4px',
+              padding: '4px 8px',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Rotate3d size={13} />
+            {rotationSpeed > 0 ? 'Spin' : 'Paused'}
+          </button>
 
-        <div style={{ width: '1px', height: '16px', background: 'var(--border-color)', margin: '0 2px' }} />
+          <div style={{ width: '1px', height: '16px', background: 'var(--border-color)', margin: '0 2px' }} />
 
-        {/* 3D Zoom & Fit Controls */}
-        <button
-          onClick={handleZoomIn3D}
-          style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px' }}
-          title="Zoom In 3D"
-        >
-          <ZoomIn size={15} />
-        </button>
-        <button
-          onClick={handleZoomOut3D}
-          style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px' }}
-          title="Zoom Out 3D"
-        >
-          <ZoomOut size={15} />
-        </button>
-        <button
-          onClick={handleResetFit3D}
-          style={{ background: 'transparent', border: 'none', color: 'var(--cad-cyan)', cursor: 'pointer', padding: '2px' }}
-          title="Fit & Center 3D View"
-        >
-          <Maximize2 size={15} />
-        </button>
-      </div>
+          <button
+            onClick={handleZoomIn3D}
+            style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px' }}
+            title="Zoom In 3D"
+          >
+            <ZoomIn size={15} />
+          </button>
+          <button
+            onClick={handleZoomOut3D}
+            style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px' }}
+            title="Zoom Out 3D"
+          >
+            <ZoomOut size={15} />
+          </button>
+          <button
+            onClick={handleResetFit3D}
+            style={{ background: 'transparent', border: 'none', color: 'var(--cad-cyan)', cursor: 'pointer', padding: '2px' }}
+            title="Fit & Center 3D View"
+          >
+            <Maximize2 size={15} />
+          </button>
+        </div>
 
-      {/* 3D Print STL Export Banner */}
-      <div style={{
-        position: 'absolute',
-        top: '16px',
-        right: '16px',
-        zIndex: 10
-      }}>
         <button
           onClick={handleExportSTL}
+          title="Export watertight 3D printable binary STL mesh"
           style={{
-            background: 'linear-gradient(135deg, #f0883e, #b8581e)',
-            color: '#fff',
+            pointerEvents: 'auto',
+            background: 'var(--cad-cyan)',
+            color: '#111317',
             border: 'none',
             borderRadius: '6px',
-            padding: '8px 14px',
-            fontSize: '12px',
+            padding: '6px 11px',
+            fontSize: '11.5px',
             fontWeight: 700,
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 4px 12px rgba(240, 136, 62, 0.3)'
+            gap: '5px',
+            whiteSpace: 'nowrap',
           }}
         >
-          <Download size={14} />
-          Export STL (3D Print Dummy)
+          <Download size={13} />
+          Export STL
         </button>
       </div>
 
-      {/* 3D Floating Projectile Hover Tooltip */}
       {isHoveringBullet3D && !isBulletHUDOpen && (
         <div style={{
           position: 'absolute',
           top: '60px',
           left: '50%',
           transform: 'translateX(-50%)',
-          background: 'rgba(10, 13, 19, 0.92)',
+          background: 'rgba(17, 19, 23, 0.94)',
           border: '1px solid var(--cad-copper)',
           borderRadius: '6px',
           padding: '5px 12px',
@@ -788,7 +863,6 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
           fontSize: '11px',
           fontWeight: 600,
           pointerEvents: 'none',
-          boxShadow: '0 4px 18px rgba(0,0,0,0.6)',
           display: 'flex',
           alignItems: 'center',
           gap: '6px',
@@ -800,17 +874,16 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
         </div>
       )}
 
-      {/* In-Viewport 3D Projectile HUD Card */}
       {isBulletHUDOpen && (
         <div style={{
           position: 'absolute',
           top: '60px',
           left: '20px',
           width: '320px',
-          background: 'rgba(10, 14, 23, 0.94)',
-          border: '1px solid rgba(0, 210, 255, 0.4)',
+          background: 'rgba(22, 25, 31, 0.96)',
+          border: '1px solid var(--border-color)',
           borderRadius: '8px',
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.7)',
+          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
           WebkitBackdropFilter: 'blur(8px)',
           backdropFilter: 'blur(8px)',
           padding: '12px',
@@ -819,7 +892,7 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
           flexDirection: 'column',
           gap: '8px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>
             <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--cad-copper)', display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Crosshair size={12} /> 3D PROJECTILE INSPECTOR
             </span>
@@ -832,8 +905,8 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
           </div>
 
           <div style={{
-            background: 'rgba(0, 210, 255, 0.08)',
-            border: '1px solid rgba(0, 210, 255, 0.25)',
+            background: 'var(--bg-tertiary)',
+            border: '1px solid var(--border-color)',
             borderRadius: '5px',
             padding: '6px 8px',
             fontSize: '9px',
@@ -845,7 +918,7 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Length: <strong style={{ color: '#fff' }}>{cartridge.bullet_length}"</strong></span>
-              <span>Loaded COAL: <strong style={{ color: '#fbbf24' }}>{cartridge.coal.toFixed(3)}"</strong></span>
+              <span>Loaded COAL: <strong style={{ color: 'var(--cad-brass)' }}>{cartridge.coal.toFixed(3)}"</strong></span>
             </div>
           </div>
 
@@ -863,8 +936,8 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
               }}
               style={{
                 width: '100%',
-                background: 'rgba(0, 0, 0, 0.5)',
-                border: '1px solid rgba(0, 210, 255, 0.4)',
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border-color)',
                 color: '#fff',
                 fontSize: '10px',
                 padding: '5px 8px',
@@ -893,7 +966,6 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
         </div>
       )}
 
-      {/* 3D Viewport or Fallback */}
       {!webglSupported ? (
         <div style={{
           width: '100%',
@@ -910,7 +982,7 @@ export const ThreeViewport: React.FC<ThreeViewportProps> = ({
             width: '64px',
             height: '64px',
             borderRadius: '50%',
-            background: 'rgba(0, 210, 255, 0.1)',
+            background: 'rgba(79, 143, 214, 0.12)',
             border: '1px solid var(--cad-cyan)',
             display: 'flex',
             alignItems: 'center',

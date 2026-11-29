@@ -25,6 +25,9 @@ export const HeadspaceModal: React.FC<HeadspaceModalProps> = ({
 
   const gauges = calculateHeadspaceGauges(cartridge);
   const datumInfo = calculateDatumHeadspace(cartridge);
+  const nogoDeltaIn = Math.max(0, gauges.nogo_gauge_inches - gauges.go_gauge_inches);
+  const fieldDeltaIn = Math.max(0, gauges.field_gauge_inches - gauges.go_gauge_inches);
+  const fmtOffsetBoth = (deltaIn: number) => `+${deltaIn.toFixed(4)}" (+${(deltaIn * 25.4).toFixed(3)} mm)`;
 
   const fmt = (valInches: number, precision = 4): string => {
     if (isMetric) {
@@ -40,8 +43,8 @@ Datum Circle Diameter: ${fmt(gauges.datum_diameter)}
 Shoulder Cone Angle: ${cartridge.shoulder_angle.toFixed(1)}°
 
 GO Gauge Length: ${fmt(gauges.go_gauge_inches)} (+0.0000" min chamber headspace)
-NO-GO Gauge Length: ${fmt(gauges.nogo_gauge_inches)} (+0.0040" max new chamber headspace)
-FIELD Gauge Length: ${fmt(gauges.field_gauge_inches)} (+0.0070" max service wear limit)
+NO-GO Gauge Length: ${fmt(gauges.nogo_gauge_inches)} (+${nogoDeltaIn.toFixed(4)}" max new chamber headspace)
+FIELD Gauge Length: ${fmt(gauges.field_gauge_inches)} (+${fieldDeltaIn.toFixed(4)}" max service wear limit)
 Grinding Tolerance: +0.0002" / -0.0000"
 Recommended Hardness: 60-64 HRC Ground Tool Steel`;
 
@@ -67,7 +70,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
       id: 'nogo' as const,
       label: 'NO-GO GAUGE',
       dimension: gauges.nogo_gauge_inches,
-      offset: '+0.0040" (+0.102 mm)',
+      offset: fmtOffsetBoth(nogoDeltaIn),
       color: '#f59e0b',
       bg: 'rgba(245, 158, 11, 0.12)',
       border: 'rgba(245, 158, 11, 0.4)',
@@ -79,7 +82,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
       id: 'field' as const,
       label: 'FIELD GAUGE',
       dimension: gauges.field_gauge_inches,
-      offset: '+0.0070" (+0.178 mm)',
+      offset: fmtOffsetBoth(fieldDeltaIn),
       color: '#ef4444',
       bg: 'rgba(239, 68, 68, 0.12)',
       border: 'rgba(239, 68, 68, 0.4)',
@@ -132,13 +135,13 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
               <div class="card-title">NO-GO Gauge</div>
               <div class="card-status">Maximum New Chamber Limit</div>
               <div class="card-dim">${fmt(gauges.nogo_gauge_inches)}</div>
-              <div class="card-meta">+0.0040" offset &bull; Bolt MUST NOT close on a newly cut or rechambered barrel.</div>
+              <div class="card-meta">+${nogoDeltaIn.toFixed(4)}" offset &bull; Bolt MUST NOT close on a newly cut or rechambered barrel.</div>
             </div>
             <div class="card">
               <div class="card-title">FIELD Gauge</div>
               <div class="card-status">Maximum Service Safety Limit</div>
               <div class="card-dim">${fmt(gauges.field_gauge_inches)}</div>
-              <div class="card-meta">+0.0070" offset &bull; Bolt MUST NOT close. Closing indicates hazardous excessive headspace.</div>
+              <div class="card-meta">+${fieldDeltaIn.toFixed(4)}" offset &bull; Bolt MUST NOT close. Closing indicates hazardous excessive headspace.</div>
             </div>
           </div>
 
@@ -165,7 +168,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
               <tr>
                 <td><strong>NO-GO Gauge</strong></td>
                 <td>${fmt(gauges.nogo_gauge_inches)}</td>
-                <td>+0.0040" (+0.102 mm)</td>
+                <td>${fmtOffsetBoth(nogoDeltaIn)}</td>
                 <td>+0.0000" / -0.0002"</td>
                 <td>M2 Tool Steel, Rc 60&ndash;64 Ground</td>
                 <td>Bolt must NOT close. If bolt rotates into lock, chamber is too deep.</td>
@@ -173,7 +176,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
               <tr>
                 <td><strong>FIELD Gauge</strong></td>
                 <td>${fmt(gauges.field_gauge_inches)}</td>
-                <td>+0.0070" (+0.178 mm)</td>
+                <td>${fmtOffsetBoth(fieldDeltaIn)}</td>
                 <td>+0.0000" / -0.0002"</td>
                 <td>M2 Tool Steel, Rc 60&ndash;64 Ground</td>
                 <td>Bolt must NOT close. If bolt closes, firearm is unsafe to fire.</td>
@@ -242,7 +245,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
                 width: '32px',
                 height: '32px',
                 borderRadius: '6px',
-                background: 'rgba(0, 210, 255, 0.15)',
+                background: 'rgba(79, 143, 214, 0.15)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -287,7 +290,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
               gridTemplateColumns: 'repeat(4, 1fr)',
               gap: '12px',
               padding: '14px',
-              background: 'rgba(15, 20, 31, 0.6)',
+              background: 'rgba(22, 25, 31, 0.6)',
               borderRadius: '8px',
               border: '1px solid var(--border-color)',
             }}
@@ -354,7 +357,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
           {/* Active Gauge Technical Blueprint Schematic */}
           <div
             style={{
-              background: '#090d14',
+              background: '#111317',
               borderRadius: '8px',
               border: '1px solid var(--border-color)',
               padding: '18px',
@@ -443,7 +446,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
                 marginTop: '12px',
                 padding: '10px 12px',
                 borderRadius: '6px',
-                background: 'rgba(15, 20, 31, 0.7)',
+                background: 'rgba(22, 25, 31, 0.7)',
                 borderLeft: `3px solid ${activeG.color}`,
                 display: 'flex',
                 alignItems: 'flex-start',
@@ -516,7 +519,7 @@ Recommended Hardness: 60-64 HRC Ground Tool Steel`;
                 background: 'var(--cad-cyan)',
                 border: 'none',
                 borderRadius: '6px',
-                color: '#090d14',
+                color: '#111317',
                 padding: '6px 14px',
                 fontSize: '11.5px',
                 fontWeight: 700,

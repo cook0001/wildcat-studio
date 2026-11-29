@@ -1,8 +1,8 @@
 {
   "name": "wildcat-studio",
   "private": true,
-  "version": "1.1.1",
-  "description": "Wildcat Studio — High-Performance Cartridge CAD, Chamber Reamer Modeling & Internal Cutaway Telemetry Suite",
+  "version": "1.2.0",
+  "description": "Wildcat Studio — Desktop cartridge CAD, chamber reamer modeling, and internal volumetrics suite",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "test": "vitest run",
     "qc": "npm run typecheck && npm test && npm run build",
     "verify": "bash scripts/verify.sh",
+    "build:macos:signed": "bash scripts/build-macos-signed.sh",
     "preview": "vite preview",
     "tauri": "tauri"
   },

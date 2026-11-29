@@ -6,7 +6,8 @@
   <title>Security Policy &amp; SHA-256 Checksums | Wildcat Studio</title>
   <meta name="description" content="Official SHA-256 checksums from GitHub Releases, Minisign updater signature verification, supported versions, and private vulnerability disclosure policy for Wildcat Studio.">
   <link rel="canonical" href="https://wildcat.armstrader.store/security.html">
-  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="alternate icon" type="image/png" href="assets/icon.png">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Security Policy &amp; SHA-256 Checksums | Wildcat Studio">
   <meta property="og:url" content="https://wildcat.armstrader.store/security.html">
@@ -19,7 +20,7 @@
   <header class="site-header">
     <nav class="nav-inner" aria-label="Main navigation">
       <a href="./" class="brand">
-        <img src="assets/icon.png" alt="Wildcat Studio icon" width="32" height="32">
+        <img src="assets/favicon.svg" alt="Wildcat Studio icon" width="30" height="30">
         <span>Wildcat Studio <span class="brand-sub">wildcat.armstrader.store</span></span>
       </a>
       <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-label="Toggle navigation menu">Menu</button>
@@ -65,13 +66,26 @@
       </div>
 
       <div class="code-block">
-        <span class="label">macOS / Linux Verification</span>
+        <span class="label">macOS Verification (SHA-256 + Apple Developer ID)</span>
         <pre>shasum -a 256 -c SHA256SUMS.txt
-# Verify a single package:
-shasum -a 256 Wildcat.Studio_*_universal.dmg
-# Verify macOS Developer ID signature and notarization:
 codesign --verify --deep --strict "/Applications/Wildcat Studio.app"
 spctl --assess --type execute --verbose "/Applications/Wildcat Studio.app"</pre>
+      </div>
+
+      <div class="code-block">
+        <span class="label">Linux GPG Signature &amp; RPM Verification</span>
+        <pre># Import release signing key
+curl -fsSLO https://github.com/cook0001/wildcat-studio/releases/latest/download/wildcat-studio-signing-key.asc
+gpg --import wildcat-studio-signing-key.asc
+
+# Verify checksum manifest and detached package signature
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+sha256sum -c --ignore-missing SHA256SUMS.txt
+gpg --verify Wildcat.Studio_*.AppImage.asc
+
+# Verify signed RPM header (Fedora / RHEL / openSUSE)
+rpm --import wildcat-studio-signing-key.asc
+rpm --checksig Wildcat.Studio-*.rpm</pre>
       </div>
 
       <div class="code-block">
@@ -91,7 +105,7 @@ certutil -hashfile .\Wildcat.Studio_*_x64-setup.exe SHA256</pre>
       </div>
 
       <p style="color:var(--text-muted);margin-top:0;">
-        In-app updates check <code>https://github.com/cook0001/wildcat-studio/releases/latest/download/latest.json</code> and verify installer payloads against the bundled Minisign public key (<code>BF8689070953E02C</code>) before installation.
+        In-app updates check <code>https://github.com/cook0001/wildcat-studio/releases/latest/download/latest.json</code> and verify installer payloads against the bundled Minisign public key (<code>BF8689070953E02C</code>) before installation. Release artifacts are also signed with Apple Developer ID on macOS and OpenPGP/GPG (detached <code>.asc</code> + RPM headers) on Linux.
       </p>
 
       <div class="table-wrap" style="margin-top:16px;">
@@ -100,8 +114,8 @@ certutil -hashfile .\Wildcat.Studio_*_x64-setup.exe SHA256</pre>
             <tr><th>Version Line</th><th>Support Status</th><th>Notes</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>1.1.x</strong></td><td><span class="status-ok">Supported</span></td><td>Current release line with signed auto-updater and ARM64 targets</td></tr>
-            <tr><td><strong>&lt; 1.1.0</strong></td><td><span class="status-no">Unsupported</span></td><td>Superseded pre-updater builds</td></tr>
+            <tr><td><strong>1.2.x</strong></td><td><span class="status-ok">Supported</span></td><td>Current release line with Developer ID, Linux GPG, and Minisign verification</td></tr>
+            <tr><td><strong>&lt; 1.2.0</strong></td><td><span class="status-no">Unsupported</span></td><td>Superseded earlier builds</td></tr>
           </tbody>
         </table>
       </div>

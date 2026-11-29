@@ -78,6 +78,7 @@ interface NavbarProps {
   isMetric: boolean;
   onToggleUnits: () => void;
   isOneToOne: boolean;
+  ppi?: number;
   onToggleOneToOne: () => void;
   onExportWildcat?: () => void;
   onExportLoadBench?: () => void;
@@ -137,6 +138,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   isMetric,
   onToggleUnits,
   isOneToOne,
+  ppi = 110,
   onToggleOneToOne,
   onExportWildcat,
   onExportLoadBench,
@@ -195,6 +197,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   const handleMenuClick = (menu: MenuType) => {
+    if (menu === 'settings') {
+      setCheckUpdatesStartup(isAutoUpdateEnabled());
+    }
     setActiveMenu((prev) => (prev === menu ? null : menu));
   };
 
@@ -222,7 +227,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       userSelect: 'none'
     }}>
       {/* LEFT: Brand & Desktop CAD Menus */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }} ref={menuBarRef}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }} ref={menuBarRef}>
         {/* Brand Name */}
         <span style={{
           fontWeight: 800,
@@ -1039,12 +1044,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 <div 
                   style={dropdownItemStyle}
-                  onClick={() => { closeMenu(); onToggleOneToOne(); }}
+                  onClick={() => { closeMenu(); onOpenCalibration?.(); }}
                   onMouseEnter={handleItemHover}
                   onMouseLeave={handleItemLeave}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span>Physical Monitor Calibration (110 DPI)</span>
+                    <span>Physical Monitor Calibration ({Math.round(ppi)} PPI)...</span>
                   </div>
                   {isOneToOne && <Check size={14} color="var(--cad-cyan)" />}
                 </div>
@@ -1077,7 +1082,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <span>Check for Updates...</span>
                   </div>
                   {updateAvailable && (
-                    <span style={{ fontSize: '9px', fontWeight: 700, background: '#10b981', color: '#0a0d13', borderRadius: '3px', padding: '1px 5px' }}>
+                    <span style={{ fontSize: '9px', fontWeight: 700, background: '#10b981', color: '#111317', borderRadius: '3px', padding: '1px 5px' }}>
                       NEW
                     </span>
                   )}
@@ -1217,64 +1222,67 @@ export const Navbar: React.FC<NavbarProps> = ({
           background: 'var(--bg-tertiary)',
           border: '1px solid var(--border-color)',
           borderRadius: '6px',
-          padding: '4px 12px',
+          padding: '4px 10px',
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
-          gap: '8px',
+          gap: '7px',
           color: 'var(--text-primary)',
           transition: 'all 0.15s',
           outline: 'none',
-          boxShadow: '0 2px 5px rgba(0,0,0,0.2)'
+          minWidth: 0,
+          flexShrink: 1,
+          overflow: 'hidden',
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.borderColor = 'var(--cad-cyan)';
-          e.currentTarget.style.background = '#141e2e';
+          e.currentTarget.style.background = 'var(--bg-hover)';
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.borderColor = 'var(--border-color)';
           e.currentTarget.style.background = 'var(--bg-tertiary)';
         }}
       >
-        <FolderOpen size={13} color="var(--cad-cyan)" />
+        <FolderOpen size={13} color="var(--cad-cyan)" style={{ flexShrink: 0 }} />
         <span style={{
           fontSize: '12px',
           fontWeight: 700,
           color: '#fff',
-          maxWidth: '240px',
+          maxWidth: '210px',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '4px'
+          display: 'block',
+          minWidth: 0,
         }}>
-          {customCartridges[cartridge.id] && <Sparkles size={11} style={{ color: 'var(--cad-copper)' }} />}
-          <span>{cartridge.name}</span>
+          {customCartridges[cartridge.id] && <Sparkles size={11} style={{ color: 'var(--cad-copper)', marginRight: '4px', verticalAlign: '-1px' }} />}
+          {cartridge.name}
         </span>
         <span style={{
           fontSize: '9px',
           fontFamily: 'var(--font-mono)',
           padding: '1px 5px',
           borderRadius: '3px',
-          background: cartridge.standard === 'Wildcat' ? 'rgba(240, 136, 62, 0.2)' : 'rgba(0, 210, 255, 0.2)',
+          background: cartridge.standard === 'Wildcat' ? 'rgba(200, 117, 51, 0.2)' : 'rgba(79, 143, 214, 0.2)',
           color: cartridge.standard === 'Wildcat' ? 'var(--cad-copper)' : 'var(--cad-cyan)',
-          fontWeight: 700
+          fontWeight: 700,
+          flexShrink: 0,
         }}>
           {cartridge.standard}
         </span>
         <span style={{
           fontSize: '10px',
           color: 'var(--text-muted)',
-          marginLeft: '4px',
-          fontFamily: 'var(--font-mono)'
+          marginLeft: '2px',
+          fontFamily: 'var(--font-mono)',
+          flexShrink: 0,
         }}>
           ⌘O
         </span>
       </button>
 
       {/* RIGHT: View Mode Segmented Switcher & Units Badge */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
@@ -1282,7 +1290,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           borderRadius: '6px',
           padding: '2px',
           border: '1px solid var(--border-color)',
-          gap: '2px'
+          gap: '2px',
+          flexShrink: 0,
         }}>
           <button
             id="btn-nav-blueprint"
@@ -1290,16 +1299,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="2D Vector Blueprint with SAAMI/CIP Dimension Lines"
             style={{
               background: viewMode === 'blueprint' ? 'var(--cad-cyan)' : 'transparent',
-              color: viewMode === 'blueprint' ? '#0a0d13' : 'var(--text-secondary)',
+              color: viewMode === 'blueprint' ? '#111317' : 'var(--text-secondary)',
               border: 'none',
               borderRadius: '4px',
-              padding: '4px 10px',
+              padding: '4px 9px',
               fontSize: '11.5px',
               fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
               transition: 'all 0.12s'
             }}
           >
@@ -1313,16 +1323,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="Split Viewport (2D Vector on Left + 3D Solid Lathe on Right)"
             style={{
               background: viewMode === 'split' ? 'var(--cad-cyan)' : 'transparent',
-              color: viewMode === 'split' ? '#0a0d13' : 'var(--text-secondary)',
+              color: viewMode === 'split' ? '#111317' : 'var(--text-secondary)',
               border: 'none',
               borderRadius: '4px',
-              padding: '4px 10px',
+              padding: '4px 9px',
               fontSize: '11.5px',
               fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
               transition: 'all 0.12s'
             }}
           >
@@ -1336,16 +1347,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="3D Solid Lathe Modeler (WebGL & STL 3D Print Export)"
             style={{
               background: viewMode === 'three' ? 'var(--cad-cyan)' : 'transparent',
-              color: viewMode === 'three' ? '#0a0d13' : 'var(--text-secondary)',
+              color: viewMode === 'three' ? '#111317' : 'var(--text-secondary)',
               border: 'none',
               borderRadius: '4px',
-              padding: '4px 10px',
+              padding: '4px 9px',
               fontSize: '11.5px',
               fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
               transition: 'all 0.12s'
             }}
           >
@@ -1386,7 +1398,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             id="btn-navbar-update-available"
             onClick={onOpenUpdateModal}
             style={{
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(0, 210, 255, 0.25))',
+              background: 'rgba(61, 154, 91, 0.16)',
               color: '#34d399',
               border: '1px solid rgba(16, 185, 129, 0.5)',
               borderRadius: '4px',
@@ -1398,7 +1410,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               alignItems: 'center',
               gap: '5px',
               transition: 'all 0.12s',
-              boxShadow: '0 0 10px rgba(16, 185, 129, 0.3)'
+              boxShadow: 'none'
             }}
             title="A software update is available. Click to review release notes and install."
           >
@@ -1439,11 +1451,11 @@ const dropdownContainerStyle: React.CSSProperties = {
   background: 'rgba(15, 23, 42, 0.97)',
   WebkitBackdropFilter: 'blur(16px)',
   backdropFilter: 'blur(16px)',
-  border: '1px solid rgba(0, 210, 255, 0.25)',
+  border: '1px solid rgba(79, 143, 214, 0.25)',
   borderRadius: '6px',
   padding: '6px',
   zIndex: 100,
-  boxShadow: '0 12px 30px rgba(0, 0, 0, 0.75), 0 0 15px rgba(0, 210, 255, 0.1)',
+  boxShadow: '0 12px 30px rgba(0, 0, 0, 0.75)',
   animation: 'fadeIn 0.12s ease-out'
 };
 
@@ -1477,7 +1489,7 @@ const dividerStyle: React.CSSProperties = {
 };
 
 const handleItemHover = (e: React.MouseEvent<HTMLDivElement>) => {
-  e.currentTarget.style.background = 'rgba(0, 210, 255, 0.14)';
+  e.currentTarget.style.background = 'rgba(79, 143, 214, 0.14)';
   e.currentTarget.style.color = '#fff';
 };
 

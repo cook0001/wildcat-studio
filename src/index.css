@@ -1,26 +1,27 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
-  --bg-primary: #0a0d13;
-  --bg-secondary: #121721;
-  --bg-tertiary: #1a2232;
-  --bg-card: #151d2c;
-  --bg-hover: #222d42;
+  --bg-primary: #111317;
+  --bg-secondary: #16191f;
+  --bg-tertiary: #1c2028;
+  --bg-card: #191d24;
+  --bg-hover: #232833;
+  --bg-input: #14171d;
 
-  --border-color: #26334a;
-  --border-focus: #388bfd;
+  --border-color: #2b313d;
+  --border-focus: #4f8fd6;
 
-  --text-primary: #f0f6fc;
-  --text-secondary: #8b949e;
-  --text-muted: #576375;
+  --text-primary: #eceff4;
+  --text-secondary: #9aa3b2;
+  --text-muted: #687283;
 
-  --cad-cyan: #00d2ff;
-  --cad-blue: #388bfd;
-  --cad-brass: #e5be59;
-  --cad-copper: #f0883e;
-  --cad-green: #3fb950;
-  --cad-red: #f85149;
-  --cad-purple: #a371f7;
+  --cad-cyan: #4f8fd6;
+  --cad-blue: #4f8fd6;
+  --cad-brass: #d4b054;
+  --cad-copper: #c87533;
+  --cad-green: #3d9a5b;
+  --cad-red: #d9534f;
+  --cad-purple: #8b7ec8;
 
   --font-mono: 'JetBrains Mono', monospace;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -46,7 +47,6 @@ input, button, select {
   font-family: inherit;
 }
 
-/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -59,10 +59,9 @@ input, button, select {
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3e5070;
+  background: #3d4554;
 }
 
-/* Engineering Numeric Sliders */
 input[type="range"] {
   -webkit-appearance: none;
   width: 100%;
@@ -75,21 +74,20 @@ input[type="range"] {
 
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   background: var(--cad-cyan);
+  border: 2px solid var(--bg-primary);
   cursor: pointer;
-  box-shadow: 0 0 8px rgba(0, 210, 255, 0.4);
   transition: transform 0.1s, background 0.15s;
 }
 
 input[type="range"]::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  background: #5ce1e6;
+  transform: scale(1.15);
+  background: #6aa4e3;
 }
 
-/* Number Inputs */
 input[type="number"] {
   background: var(--bg-tertiary);
   border: 1px solid var(--border-color);
@@ -99,18 +97,11 @@ input[type="number"] {
   font-family: var(--font-mono);
   font-size: 12px;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 
 input[type="number"]:focus {
-  border-color: var(--cad-cyan);
-  box-shadow: 0 0 0 2px rgba(0, 210, 255, 0.2);
-}
-
-/* Animations */
-@keyframes pulseGlow {
-  0%, 100% { opacity: 0.8; }
-  50% { opacity: 1; filter: drop-shadow(0 0 6px rgba(0, 210, 255, 0.6)); }
+  border-color: var(--border-focus);
 }
 
 @keyframes fadeIn {
@@ -127,8 +118,4 @@ input[type="number"]:focus {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
-}
-
-.hud-pulse {
-  animation: pulseGlow 2.5s infinite;
 }

@@ -10,7 +10,7 @@ interface AboutModalProps {
 }
 
 export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenLicense }) => {
-  const [version, setVersion] = useState<string>(typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0');
+  const [version, setVersion] = useState<string>(typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.2.0');
 
   useEffect(() => {
     if (isOpen) {
@@ -41,12 +41,12 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenL
         onClick={(e) => e.stopPropagation()}
         style={{
           background: '#0d131f',
-          border: '1px solid rgba(0, 210, 255, 0.3)',
+          border: '1px solid rgba(79, 143, 214, 0.3)',
           borderRadius: '8px',
           padding: '24px',
           width: '460px',
           maxWidth: '90vw',
-          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 210, 255, 0.15)',
+          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.8)',
           position: 'relative'
         }}
       >
@@ -87,8 +87,8 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenL
           </ul>
 
           <div style={{
-            background: 'rgba(0, 210, 255, 0.04)',
-            border: '1px solid rgba(0, 210, 255, 0.2)',
+            background: 'rgba(79, 143, 214, 0.04)',
+            border: '1px solid rgba(79, 143, 214, 0.2)',
             borderRadius: '6px',
             padding: '12px',
             marginBottom: '14px',
@@ -221,7 +221,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenL
 
           <div style={{
             background: 'rgba(0, 0, 0, 0.4)',
-            border: '1px solid rgba(0, 210, 255, 0.2)',
+            border: '1px solid rgba(79, 143, 214, 0.2)',
             borderRadius: '6px',
             padding: '10px 12px',
             fontSize: '11px',

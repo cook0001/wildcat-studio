@@ -95,25 +95,116 @@ function getTaperedBodyRadiusAt(spec: CartridgeSpec, z: number, startZ: number, 
   return rawRadius(z);
 }
 
+export function getBeltEndZ(spec: CartridgeSpec): number {
+  const zBodyStart = spec.rim_thickness + spec.extractor_width;
+  const bw = spec.belt_width || 0.220;
+  // SAAMI defines belt_width (e.g. 0.220") from bolt face z=0 to front of belt;
+  // fall back to groove-relative offset only if a custom value is narrower than rim + groove.
+  return bw > zBodyStart + 0.02 ? bw : zBodyStart + bw;
+}
+
+export function getExtractorBevelStartZ(spec: CartridgeSpec): number {
+  const tRim = spec.rim_thickness;
+  const wExt = spec.extractor_width;
+  const zBodyStart = tRim + wExt;
+  if (wExt <= 0.001) return zBodyStart;
+  const rExt = spec.extractor_diameter / 2.0;
+  const rTarget =
+    spec.rim_type === 'belted' && spec.belt_diameter
+      ? spec.belt_diameter / 2.0
+      : spec.base_diameter / 2.0;
+  const deltaR = Math.max(0, rTarget - rExt);
+  if (deltaR <= 0.0005) return zBodyStart;
+  const angleDeg = Math.max(15, Math.min(85, spec.extractor_angle || 45));
+  const rawBevelLen = deltaR / Math.tan((angleDeg * Math.PI) / 180);
+  const bevelLen = Math.min(wExt * 0.65, rawBevelLen);
+  return zBodyStart - bevelLen;
+}
+
 export function getOuterRadiusAt(spec: CartridgeSpec, z: number): number {
   const rRim = spec.rim_diameter / 2.0;
   const tRim = spec.rim_thickness;
   const wExt = spec.extractor_width;
   const rExt = spec.extractor_diameter / 2.0;
   const zBodyStart = tRim + wExt;
-  const hasExtractorGroove = spec.rim_type !== 'rimmed' && spec.rim_type !== 'rimfire';
+  const hasExtractorGroove = spec.rim_type !== 'rimmed' && spec.rim_type !== 'rimfire' && wExt > 0.0005;
 
   if (z <= tRim) {
     return rRim;
   }
   if (hasExtractorGroove && z <= zBodyStart) {
-    return rExt;
+    const zBevelStart = getExtractorBevelStartZ(spec);
+    if (z <= zBevelStart || zBodyStart - zBevelStart <= 0.0002) {
+      return rExt;
+    }
+    const rTarget =
+      spec.rim_type === 'belted' && spec.belt_diameter
+        ? spec.belt_diameter / 2.0
+        : spec.base_diameter / 2.0;
+    const t = Math.min(1, Math.max(0, (z - zBevelStart) / (zBodyStart - zBevelStart)));
+    return rExt + (rTarget - rExt) * t;
   }
-  if (spec.rim_type === 'belted' && spec.belt_diameter && z <= zBodyStart + (spec.belt_width || 0.220)) {
+  if (spec.rim_type === 'belted' && spec.belt_diameter && z <= getBeltEndZ(spec)) {
     return spec.belt_diameter / 2.0;
   }
 
   return getTaperedBodyRadiusAt(spec, z, hasExtractorGroove ? zBodyStart : tRim, true);
+}
+
+/**
+ * Returns sorted axial sample coordinates from zStart to case_length including exact
+ * breakpoints around rim, beveled extractor groove, belt, and shoulder transitions so
+ * 2D/3D/DXF/STL contours never smear discontinuous geometry steps.
+ */
+export function getCaseOuterSampleZ(spec: CartridgeSpec, baseSteps = 96, zStart = 0): number[] {
+  const zEnd = Math.max(zStart + 0.001, spec.case_length);
+  const raw: number[] = [];
+  for (let i = 0; i <= baseSteps; i++) {
+    raw.push(zStart + (i / baseSteps) * (zEnd - zStart));
+  }
+
+  const eps = 0.0001;
+  const addBreakpoint = (z: number, discontinuous: boolean) => {
+    if (z >= zStart && z <= zEnd) raw.push(z);
+    if (discontinuous) {
+      if (z - eps > zStart && z - eps < zEnd) raw.push(z - eps);
+      if (z + eps > zStart && z + eps < zEnd) raw.push(z + eps);
+    }
+  };
+
+  const tRim = spec.rim_thickness;
+  const hasExtractorGroove = spec.rim_type !== 'rimmed' && spec.rim_type !== 'rimfire' && spec.extractor_width > 0.0005;
+  const zBodyStart = hasExtractorGroove ? tRim + spec.extractor_width : tRim;
+
+  addBreakpoint(tRim, true);
+  if (hasExtractorGroove) {
+    const zBevelStart = getExtractorBevelStartZ(spec);
+    if (zBevelStart < zBodyStart - 0.0003) {
+      addBreakpoint(zBevelStart, false);
+      addBreakpoint(zBodyStart, false);
+    } else {
+      addBreakpoint(zBodyStart, true);
+    }
+  }
+  if (spec.rim_type === 'belted' && spec.belt_diameter) {
+    addBreakpoint(getBeltEndZ(spec), true);
+  }
+  if (!isStraightWall(spec)) {
+    addBreakpoint(spec.body_length, false);
+    addBreakpoint(spec.body_length + effectiveShoulderLength(spec), false);
+  }
+
+  raw.sort((a, b) => a - b);
+  const out: number[] = [];
+  for (const z of raw) {
+    if (out.length === 0 || z - out[out.length - 1] > 1e-5) {
+      out.push(z);
+    }
+  }
+  if (out[out.length - 1] < zEnd) {
+    out.push(zEnd);
+  }
+  return out;
 }
 
 /**
@@ -127,7 +218,7 @@ export function getChamberBodyRadiusAt(spec: CartridgeSpec, z: number): number {
   if ((spec.rim_type === 'rimmed' || spec.rim_type === 'rimfire' || spec.rim_type === 'semi_rimmed') && z <= tRim) {
     return spec.rim_diameter / 2.0;
   }
-  if (spec.rim_type === 'belted' && spec.belt_diameter && z <= tRim + spec.extractor_width + (spec.belt_width || 0.220)) {
+  if (spec.rim_type === 'belted' && spec.belt_diameter && z <= getBeltEndZ(spec)) {
     return spec.belt_diameter / 2.0;
   }
   const startZ = (spec.rim_type === 'rimmed' || spec.rim_type === 'rimfire') ? tRim : tRim + spec.extractor_width;

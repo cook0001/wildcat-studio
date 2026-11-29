@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Neutral graphite rounded square base -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#171a20" />
+  <rect x="70" y="70" width="884" height="884" rx="194" fill="none" stroke="#2c3340" stroke-width="12" />
+
+  <!-- Subtle drafting centerline -->
+  <line x1="512" y1="128" x2="512" y2="896" stroke="#262c38" stroke-width="8" stroke-dasharray="22 18" />
+
+  <!-- Precision steel-blue CAD caliper brackets and shoulder datum ticks -->
+  <g fill="none" stroke="#4f8fd6" stroke-width="24" stroke-linecap="square" stroke-linejoin="miter">
+    <polyline points="292,220 228,220 228,804 292,804" />
+    <polyline points="732,220 796,220 796,804 732,804" />
+  </g>
+  <g stroke="#4f8fd6" stroke-width="18" stroke-linecap="square">
+    <line x1="228" y1="472" x2="342" y2="472" />
+    <line x1="682" y1="472" x2="796" y2="472" />
+  </g>
+  <circle cx="358" cy="472" r="14" fill="#4f8fd6" />
+  <circle cx="666" cy="472" r="14" fill="#4f8fd6" />
+
+  <!-- Copper projectile (left lit facet, right shaded facet) -->
+  <path
+    d="M 512 174 C 474 226 452 276 452 326 L 452 364 L 512 364 Z"
+    fill="#d4803d"
+  />
+  <path
+    d="M 512 174 C 550 226 572 276 572 326 L 572 364 L 512 364 Z"
+    fill="#b06024"
+  />
+
+  <!-- Brass bottleneck case (left lit facet) -->
+  <path
+    d="M 442 372
+       L 512 372
+       L 512 838
+       L 394 838
+       L 394 800
+       L 422 800
+       L 422 764
+       L 396 742
+       L 404 504
+       L 442 440
+       Z"
+    fill="#d4b054"
+  />
+
+  <!-- Brass bottleneck case (right shaded facet) -->
+  <path
+    d="M 512 372
+       L 582 372
+       L 582 440
+       L 620 504
+       L 628 742
+       L 602 764
+       L 602 800
+       L 630 800
+       L 630 838
+       L 512 838
+       Z"
+    fill="#b38e37"
+  />
+
+  <!-- Subtle shoulder bevel highlight facets -->
+  <polygon points="442,440 512,440 512,504 404,504" fill="#dfc06b" />
+  <polygon points="512,440 582,440 620,504 512,504" fill="#c29c42" />
+</svg>

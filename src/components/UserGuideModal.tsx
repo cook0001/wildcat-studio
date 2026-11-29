@@ -27,7 +27,7 @@ import {
 import { openExternalLink } from '../utils/openExternal';
 import { CARTRIDGE_PRESET_COUNT } from '../utils/cartridgeHelpers';
 
-const APP_VERSION_LABEL = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0';
+const APP_VERSION_LABEL = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.2.0';
 
 interface UserGuideModalProps {
   isOpen: boolean;
@@ -94,8 +94,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </div>
 
           <div style={{
-            background: 'rgba(0, 210, 255, 0.04)',
-            border: '1px solid rgba(0, 210, 255, 0.2)',
+            background: 'rgba(79, 143, 214, 0.04)',
+            border: '1px solid rgba(79, 143, 214, 0.2)',
             borderRadius: '6px',
             padding: '16px',
           }}>
@@ -144,8 +144,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </div>
 
           <div style={{
-            background: 'rgba(0, 210, 255, 0.04)',
-            border: '1px solid rgba(0, 210, 255, 0.2)',
+            background: 'rgba(79, 143, 214, 0.04)',
+            border: '1px solid rgba(79, 143, 214, 0.2)',
             borderRadius: '6px',
             padding: '14px',
           }}>
@@ -394,7 +394,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             </div>
           </div>
 
-          <div style={{ background: 'rgba(0, 210, 255, 0.05)', padding: '12px', borderRadius: '6px', fontSize: '12px', borderLeft: '3px solid var(--cad-cyan)' }}>
+          <div style={{ background: 'rgba(79, 143, 214, 0.05)', padding: '12px', borderRadius: '6px', fontSize: '12px', borderLeft: '3px solid var(--cad-cyan)' }}>
             <strong>Canvas Navigation Shortcuts:</strong> Pan with <em>Left-click + drag</em> or <em>Middle-click + drag</em>. Zoom smoothly with <em>Mouse Wheel</em> or <em>Trackpad Pinch</em>. Press <kbd style={kbdStyle}>F</kbd> to fit to screen. Press <kbd style={kbdStyle}>R</kbd> to rotate the canvas 90° clockwise.
           </div>
         </div>
@@ -420,7 +420,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
           <div style={{
             background: '#070a10',
-            border: '1px solid rgba(0, 210, 255, 0.3)',
+            border: '1px solid rgba(79, 143, 214, 0.3)',
             borderRadius: '6px',
             padding: '14px',
             fontFamily: 'var(--font-mono)',
@@ -592,7 +592,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             </div>
           </div>
 
-          <div style={{ background: 'rgba(0, 210, 255, 0.04)', padding: '12px', borderRadius: '6px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+          <div style={{ background: 'rgba(79, 143, 214, 0.04)', padding: '12px', borderRadius: '6px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
             <strong>Comparative Spectrum Matrix:</strong> The Miller Stability Suite automatically computes and displays stability across 5 standard twist rates simultaneously, with 1-click vector stability print sheets and text diagnostic export.
           </div>
 
@@ -745,7 +745,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             </p>
           </div>
 
-          <div style={{ background: 'rgba(0, 210, 255, 0.04)', padding: '14px', borderRadius: '6px', border: '1px solid rgba(0, 210, 255, 0.2)' }}>
+          <div style={{ background: 'rgba(79, 143, 214, 0.04)', padding: '14px', borderRadius: '6px', border: '1px solid rgba(79, 143, 214, 0.2)' }}>
             <h4 style={{ fontSize: '13px', color: 'var(--cad-cyan)', fontWeight: 600, marginBottom: '8px' }}>
               Manufacturer Order Formats Supported
             </h4>
@@ -901,7 +901,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             </div>
           </div>
 
-          <div style={{ background: 'rgba(0, 210, 255, 0.04)', padding: '12px', borderRadius: '6px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+          <div style={{ background: 'rgba(79, 143, 214, 0.04)', padding: '12px', borderRadius: '6px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
             <strong>On-Screen Calibrated Engineering Ruler:</strong> When 1:1 True Physical Scale mode is active in the View menu, a graduated precision engineering ruler renders directly on the blueprint canvas. You can hold physical brass cases, chamber gauges, or reamers right up to the monitor glass to verify dimensions at true physical scale.
           </div>
 
@@ -1077,7 +1077,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             </div>
           </div>
 
-          <div style={{ background: 'rgba(0, 210, 255, 0.04)', padding: '12px', borderRadius: '6px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+          <div style={{ background: 'rgba(79, 143, 214, 0.04)', padding: '12px', borderRadius: '6px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
             <strong>Cold-Start & Runtime Handling:</strong> Whether the application is already running or launched from a cold start by double-clicking a file, native Tauri event listeners queue and open the file automatically.
           </div>
         </div>
@@ -1224,13 +1224,13 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       <div
         style={{
           background: 'var(--bg-primary)',
-          border: '1px solid rgba(0, 210, 255, 0.3)',
+          border: '1px solid rgba(79, 143, 214, 0.3)',
           borderRadius: '8px',
           width: '1100px',
           maxWidth: '96vw',
           height: '840px',
           maxHeight: '92vh',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 210, 255, 0.15)',
+          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.9)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -1255,7 +1255,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                 width: '32px',
                 height: '32px',
                 borderRadius: '6px',
-                background: 'rgba(0, 210, 255, 0.12)',
+                background: 'rgba(79, 143, 214, 0.12)',
                 border: '1px solid var(--cad-cyan)',
                 display: 'flex',
                 alignItems: 'center',
@@ -1362,7 +1362,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                       width: '100%',
                       textAlign: 'left',
                       padding: '10px 14px',
-                      background: isActive ? 'rgba(0, 210, 255, 0.12)' : 'transparent',
+                      background: isActive ? 'rgba(79, 143, 214, 0.12)' : 'transparent',
                       borderLeft: isActive ? '3px solid var(--cad-cyan)' : '3px solid transparent',
                       borderRight: 'none',
                       borderTop: 'none',
@@ -1415,8 +1415,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                     textTransform: 'uppercase',
                     letterSpacing: '0.6px',
                     color: 'var(--cad-cyan)',
-                    background: 'rgba(0, 210, 255, 0.1)',
-                    border: '1px solid rgba(0, 210, 255, 0.25)',
+                    background: 'rgba(79, 143, 214, 0.1)',
+                    border: '1px solid rgba(79, 143, 214, 0.25)',
                     padding: '3px 8px',
                     borderRadius: '4px',
                     display: 'inline-block',
@@ -1469,7 +1469,7 @@ const actionButtonStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: '8px',
   alignSelf: 'flex-start',
-  background: 'rgba(0, 210, 255, 0.12)',
+  background: 'rgba(79, 143, 214, 0.12)',
   border: '1px solid var(--cad-cyan)',
   color: 'var(--cad-cyan)',
   padding: '8px 16px',

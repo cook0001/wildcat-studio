@@ -148,7 +148,7 @@ async function initDownloads() {
     const sumsLink = document.getElementById('shaSumsLink');
     if (sumsLink && map.sha256) sumsLink.href = map.sha256.browser_download_url;
   } catch {
-    if (badge) badge.textContent = 'GitHub Releases (v1.1.1 target)';
+    if (badge) badge.textContent = 'GitHub Releases (v1.2.0 target)';
   }
 }
 

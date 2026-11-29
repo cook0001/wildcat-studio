@@ -131,7 +131,7 @@ export const CARTRIDGE_STANDARDS: Record<string, CartridgeStandardRef> = {
   // Straight-Wall, Lever, Handgun & Rimfire
   '30_30_win': { bore_diameter: 0.3000, groove_diameter: 0.3080, freebore_diameter: 0.3090, freebore_length: 0.120, leade_angle_deg: 1.5, headspace_clearance: 0.0040, nogo_offset: 0.0040, field_offset: 0.0070 },
   '45_70_gov': { bore_diameter: 0.4500, groove_diameter: 0.4580, freebore_diameter: 0.4590, freebore_length: 0.150, leade_angle_deg: 1.5, headspace_clearance: 0.0040, nogo_offset: 0.0040, field_offset: 0.0070 },
-  '350_legend': { bore_diameter: 0.3460, groove_diameter: 0.3550, freebore_diameter: 0.3560, freebore_length: 0.090, leade_angle_deg: 1.5, headspace_clearance: 0.0040, nogo_offset: 0.0040, field_offset: 0.0080 },
+  '350_legend': { bore_diameter: 0.3510, groove_diameter: 0.3550, freebore_diameter: 0.3580, freebore_length: 0.090, leade_angle_deg: 1.5, headspace_clearance: 0.0040, nogo_offset: 0.0040, field_offset: 0.0080 },
   '450_bushmaster': { bore_diameter: 0.4420, groove_diameter: 0.4520, freebore_diameter: 0.4530, freebore_length: 0.080, leade_angle_deg: 1.5, headspace_clearance: 0.0040, nogo_offset: 0.0040, field_offset: 0.0080 },
   '86_blackout': { datum_diameter: 0.4000, bore_diameter: 0.3300, groove_diameter: 0.3380, freebore_diameter: 0.3385, freebore_length: 0.100, leade_angle_deg: 1.5, headspace_clearance: 0.0040, nogo_offset: 0.0040, field_offset: 0.0080 },
   '9mm_parabellum': { bore_diameter: 0.3460, groove_diameter: 0.3550, freebore_diameter: 0.3560, freebore_length: 0.055, leade_angle_deg: 1.5, headspace_clearance: 0.0040, nogo_offset: 0.0040, field_offset: 0.0080 },

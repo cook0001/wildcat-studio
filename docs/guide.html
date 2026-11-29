@@ -6,7 +6,8 @@
   <title>Engineering Manual &amp; User Guide | Wildcat Studio</title>
   <meta name="description" content="Complete 11-chapter engineering manual for Wildcat Studio covering vector cartridge drafting, 1,000-slice Simpson volumetrics, chamber reamer specifications, barrel setback solving, and CAD exports.">
   <link rel="canonical" href="https://wildcat.armstrader.store/guide.html">
-  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="alternate icon" type="image/png" href="assets/icon.png">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Engineering Manual &amp; User Guide | Wildcat Studio">
   <meta property="og:url" content="https://wildcat.armstrader.store/guide.html">
@@ -19,7 +20,7 @@
   <header class="site-header">
     <nav class="nav-inner" aria-label="Main navigation">
       <a href="./" class="brand">
-        <img src="assets/icon.png" alt="Wildcat Studio icon" width="32" height="32">
+        <img src="assets/favicon.svg" alt="Wildcat Studio icon" width="30" height="30">
         <span>Wildcat Studio <span class="brand-sub">wildcat.armstrader.store</span></span>
       </a>
       <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-label="Toggle navigation menu">Menu</button>
@@ -92,7 +93,7 @@
         <section class="chapter" id="ch4">
           <span class="tag-amber">Chapter 04</span>
           <h2>Volumetric Physics &amp; 1,000-Slice Simpson Integration</h2>
-          <p>Both the Rust backend and TypeScript geometry engine share aligned 1,000-slice Simpson 1/3 numerical integration to eliminate approximation drift between UI previews and saved CAD exports:</p>
+          <p>The unified TypeScript calculation engine (<code>src/engine/</code>) drives UI previews, volumetric telemetry, and saved CAD exports from a single 1,000-slice Simpson 1/3 numerical integrator so drawings and exported files never drift:</p>
           <div class="math-box">
             <div class="formula">V = (h / 3) * SUM [ A(x_2k) + 4*A(x_2k+1) + A(x_2k+2) ]</div>
             <div class="explain">where h = L_cavity / 1000 and internal area A(x) subtracts brass web thickness, rimfire/centerfire primer pocket reliefs, extractor grooves (omitted cleanly on rimfire cases), and parabolic wall thickness taper.</div>

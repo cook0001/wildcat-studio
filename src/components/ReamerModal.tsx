@@ -28,9 +28,13 @@ export const ReamerModal: React.FC<ReamerModalProps> = ({ cartridge, isMetric })
   const [leadeAngle, setLeadeAngle] = useState<number>(baseReamer.leade_angle_deg);
   const [copied, setCopied] = useState(false);
 
-  // Gunsmith / Shop Metadata
-  const [shopName, setShopName] = useState<string>('Custom Precision Rifles');
-  const [gunsmithName, setGunsmithName] = useState<string>('');
+  // Gunsmith / Shop Metadata (initialized from Designer Profile preferences)
+  const [shopName, setShopName] = useState<string>(
+    () => localStorage.getItem('wildcat_shop_name') || 'Custom Precision Rifles'
+  );
+  const [gunsmithName, setGunsmithName] = useState<string>(
+    () => localStorage.getItem('wildcat_gunsmith_name') || ''
+  );
   const [barrelMaker, setBarrelMaker] = useState<string>('Krieger Barrels (Bore: Standard)');
   const [bulletTarget, setBulletTarget] = useState<string>(`${cartridge.bullet_weight_grains}gr Match Target`);
   const [specialNotes, setSpecialNotes] = useState<string>('Please supply with 5-piece floating bushing assortment.');
@@ -93,6 +97,13 @@ export const ReamerModal: React.FC<ReamerModalProps> = ({ cartridge, isMetric })
     clymer: 'Clymer Precision Tools (Rochester Hills, MI)',
   };
 
+  const formatDegMin = (deg: number) => {
+    const totalMinutes = Math.round(Math.abs(deg) * 60);
+    const d = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    return `${d}° ${String(m).padStart(2, '0')}'`;
+  };
+
   const generateOrderText = () => {
     const headerPrefix =
       manufacturer === 'ptg'
@@ -133,7 +144,7 @@ Neck Diameter (H2'):     ${chamberNeckDia.toFixed(4)}"  [${(chamberNeckDia * 25.
 Chamber Length (L3'):    ${chamberLen.toFixed(3)}"  [${(chamberLen * 25.4).toFixed(3)} mm]
 Throat / Freebore Dia:   ${baseReamer.freebore_dia.toFixed(4)}"  [${(baseReamer.freebore_dia * 25.4).toFixed(3)} mm]
 Freebore Length:         ${baseReamer.freebore_length.toFixed(3)}"  [${(baseReamer.freebore_length * 25.4).toFixed(3)} mm]
-Leade Angle:             ${leadeAngle.toFixed(1)}° (${leadeAngle === 1.5 ? "1° 30'" : leadeAngle === 1.0 ? "1° 00'" : "0° 30'"})
+Leade Angle:             ${leadeAngle.toFixed(2)}° (${formatDegMin(leadeAngle)})
 Cartridge COAL Ref:      ${cartridge.coal.toFixed(3)}"  [${(cartridge.coal * 25.4).toFixed(2)} mm]
 
 --- PROJECT & GUNSMITH DETAILS ---
@@ -245,9 +256,9 @@ Date: ${new Date().toLocaleDateString()}
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Wrench size={20} color="var(--cad-cyan, #00f0ff)" />
+            <Wrench size={20} color="var(--cad-cyan, #4f8fd6)" />
             <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#fff', margin: 0 }}>
-              Chamber Reamer Toolmaker Requisition: <span style={{ color: 'var(--cad-cyan, #00f0ff)' }}>{cartridge.name}</span>
+              Chamber Reamer Toolmaker Requisition: <span style={{ color: 'var(--cad-cyan, #4f8fd6)' }}>{cartridge.name}</span>
             </h2>
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-secondary, #94a3b8)', marginTop: '4px' }}>
@@ -279,9 +290,9 @@ Date: ${new Date().toLocaleDateString()}
           <button
             onClick={handleDownloadOrder}
             style={{
-              background: 'rgba(0, 240, 255, 0.12)',
-              color: 'var(--cad-cyan, #00f0ff)',
-              border: '1px solid rgba(0, 240, 255, 0.3)',
+              background: 'rgba(79, 143, 214, 0.12)',
+              color: 'var(--cad-cyan, #4f8fd6)',
+              border: '1px solid rgba(79, 143, 214, 0.3)',
               borderRadius: '6px',
               padding: '8px 14px',
               fontWeight: 600,
@@ -299,8 +310,8 @@ Date: ${new Date().toLocaleDateString()}
           <button
             onClick={handleCopySpecs}
             style={{
-              background: copied ? '#10b981' : 'var(--cad-cyan, #00f0ff)',
-              color: '#0a0d13',
+              background: copied ? '#10b981' : 'var(--cad-cyan, #4f8fd6)',
+              color: '#111317',
               border: 'none',
               borderRadius: '6px',
               padding: '8px 16px',
@@ -310,7 +321,7 @@ Date: ${new Date().toLocaleDateString()}
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              boxShadow: '0 0 15px rgba(0, 240, 255, 0.25)',
+              boxShadow: 'none',
             }}
           >
             {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -339,15 +350,15 @@ Date: ${new Date().toLocaleDateString()}
             gap: '6px',
             padding: '7px 14px',
             borderRadius: '6px',
-            border: activeTab === 'order' ? '1px solid var(--cad-cyan, #00f0ff)' : '1px solid transparent',
-            background: activeTab === 'order' ? 'rgba(0, 240, 255, 0.12)' : 'transparent',
+            border: activeTab === 'order' ? '1px solid var(--cad-cyan, #4f8fd6)' : '1px solid transparent',
+            background: activeTab === 'order' ? 'rgba(79, 143, 214, 0.12)' : 'transparent',
             color: activeTab === 'order' ? '#fff' : 'var(--text-secondary, #94a3b8)',
             fontSize: '12px',
             fontWeight: 700,
             cursor: 'pointer',
           }}
         >
-          <FileText size={14} color={activeTab === 'order' ? 'var(--cad-cyan, #00f0ff)' : 'var(--text-muted, #64748b)'} />
+          <FileText size={14} color={activeTab === 'order' ? 'var(--cad-cyan, #4f8fd6)' : 'var(--text-muted, #64748b)'} />
           <span>Toolmaker Order Requisition</span>
         </button>
 
@@ -359,15 +370,15 @@ Date: ${new Date().toLocaleDateString()}
             gap: '6px',
             padding: '7px 14px',
             borderRadius: '6px',
-            border: activeTab === 'cad_print' ? '1px solid var(--cad-cyan, #00f0ff)' : '1px solid transparent',
-            background: activeTab === 'cad_print' ? 'rgba(0, 240, 255, 0.12)' : 'transparent',
+            border: activeTab === 'cad_print' ? '1px solid var(--cad-cyan, #4f8fd6)' : '1px solid transparent',
+            background: activeTab === 'cad_print' ? 'rgba(79, 143, 214, 0.12)' : 'transparent',
             color: activeTab === 'cad_print' ? '#fff' : 'var(--text-secondary, #94a3b8)',
             fontSize: '12px',
             fontWeight: 700,
             cursor: 'pointer',
           }}
         >
-          <Compass size={14} color={activeTab === 'cad_print' ? 'var(--cad-cyan, #00f0ff)' : 'var(--text-muted, #64748b)'} />
+          <Compass size={14} color={activeTab === 'cad_print' ? 'var(--cad-cyan, #4f8fd6)' : 'var(--text-muted, #64748b)'} />
           <span>CAD Engineering Blueprint & Headspace Gauges</span>
         </button>
       </div>
@@ -377,8 +388,11 @@ Date: ${new Date().toLocaleDateString()}
           cartridge={cartridge}
           isMetric={isMetric}
           leadeAngle={leadeAngle}
-          neckFit={neckFit === 'custom' ? 'fitted' : neckFit}
+          neckFit={neckFit}
           pilotType={pilotType}
+          toolType={toolType}
+          customReamer={customReamerSpec}
+          neckClearance={neckClearance}
         />
       ) : (
         <>
@@ -406,8 +420,8 @@ Date: ${new Date().toLocaleDateString()}
             style={{
               padding: '10px 14px',
               borderRadius: '6px',
-              border: manufacturer === m.id ? '1px solid var(--cad-cyan, #00f0ff)' : '1px solid transparent',
-              background: manufacturer === m.id ? 'rgba(0, 240, 255, 0.12)' : 'transparent',
+              border: manufacturer === m.id ? '1px solid var(--cad-cyan, #4f8fd6)' : '1px solid transparent',
+              background: manufacturer === m.id ? 'rgba(79, 143, 214, 0.12)' : 'transparent',
               color: manufacturer === m.id ? '#fff' : 'var(--text-secondary, #94a3b8)',
               cursor: 'pointer',
               display: 'flex',
@@ -417,7 +431,7 @@ Date: ${new Date().toLocaleDateString()}
               transition: 'all 0.15s',
             }}
           >
-            <div style={{ fontSize: '13px', fontWeight: manufacturer === m.id ? 700 : 500, color: manufacturer === m.id ? 'var(--cad-cyan, #00f0ff)' : '#fff' }}>
+            <div style={{ fontSize: '13px', fontWeight: manufacturer === m.id ? 700 : 500, color: manufacturer === m.id ? 'var(--cad-cyan, #4f8fd6)' : '#fff' }}>
               {m.label}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted, #64748b)' }}>{m.sub}</div>
@@ -555,7 +569,7 @@ Date: ${new Date().toLocaleDateString()}
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cad-cyan, #00f0ff)' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cad-cyan, #4f8fd6)' }}>
               CUTTING FLUTE PROFILE & REAMER SHANK SCHEMATIC
             </span>
             <span style={{ fontSize: '11px', color: '#10b981', fontWeight: 600 }}>
@@ -570,7 +584,7 @@ Date: ${new Date().toLocaleDateString()}
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: '#090d14',
+              background: '#111317',
               borderRadius: '6px',
               border: '1px solid #1c2638',
             }}
@@ -578,7 +592,7 @@ Date: ${new Date().toLocaleDateString()}
             <svg width="520" height="220" viewBox="0 0 520 220">
               <defs>
                 <pattern id="reamerFlutes" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-                  <line x1="0" y1="0" x2="0" y2="12" stroke="rgba(0, 240, 255, 0.25)" strokeWidth="1" />
+                  <line x1="0" y1="0" x2="0" y2="12" stroke="rgba(79, 143, 214, 0.25)" strokeWidth="1" />
                 </pattern>
               </defs>
 
@@ -609,7 +623,7 @@ Date: ${new Date().toLocaleDateString()}
                   Z
                 "
                 fill="url(#reamerFlutes)"
-                stroke="var(--cad-cyan, #00f0ff)"
+                stroke="var(--cad-cyan, #4f8fd6)"
                 strokeWidth="1.8"
               />
 
@@ -620,10 +634,10 @@ Date: ${new Date().toLocaleDateString()}
                 width="50"
                 height="26"
                 fill={pilotType === 'floating' ? '#2d3b52' : '#1e293b'}
-                stroke="var(--cad-cyan, #00f0ff)"
+                stroke="var(--cad-cyan, #4f8fd6)"
                 strokeWidth="1.2"
               />
-              <text x="465" y="114" fill="var(--cad-cyan, #00f0ff)" fontSize="9" fontFamily="monospace" textAnchor="middle">
+              <text x="465" y="114" fill="var(--cad-cyan, #4f8fd6)" fontSize="9" fontFamily="monospace" textAnchor="middle">
                 {pilotType === 'floating' ? 'BUSHING' : 'SOLID'}
               </text>
 
@@ -637,7 +651,7 @@ Date: ${new Date().toLocaleDateString()}
               <text x="400" y="84" fill="#f59e0b" fontSize="9" fontFamily="monospace" textAnchor="middle">
                 Leade {leadeAngle.toFixed(1)}°
               </text>
-              <text x="465" y="138" fill="var(--cad-cyan, #00f0ff)" fontSize="9" fontFamily="monospace" textAnchor="middle">
+              <text x="465" y="138" fill="var(--cad-cyan, #4f8fd6)" fontSize="9" fontFamily="monospace" textAnchor="middle">
                 Bore: {fmt(nominalBore)}
               </text>
             </svg>
@@ -649,8 +663,8 @@ Date: ${new Date().toLocaleDateString()}
               style={{
                 marginTop: '12px',
                 padding: '10px 12px',
-                background: 'rgba(0, 240, 255, 0.08)',
-                border: '1px solid rgba(0, 240, 255, 0.2)',
+                background: 'rgba(79, 143, 214, 0.08)',
+                border: '1px solid rgba(79, 143, 214, 0.2)',
                 borderRadius: '6px',
                 display: 'flex',
                 alignItems: 'center',
@@ -660,7 +674,7 @@ Date: ${new Date().toLocaleDateString()}
               <span style={{ fontSize: '11px', color: '#e2e8f0' }}>
                 <strong>Recommended Bushing Set:</strong> 5 bushings in 0.0002" increments
               </span>
-              <span style={{ fontSize: '11px', color: 'var(--cad-cyan, #00f0ff)', fontFamily: 'monospace', fontWeight: 600 }}>
+              <span style={{ fontSize: '11px', color: 'var(--cad-cyan, #4f8fd6)', fontFamily: 'monospace', fontWeight: 600 }}>
                 {fmt(bushingMin)} to {fmt(bushingMax)}
               </span>
             </div>
@@ -676,7 +690,7 @@ Date: ${new Date().toLocaleDateString()}
             padding: '16px',
           }}
         >
-          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cad-cyan, #00f0ff)', marginBottom: '12px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cad-cyan, #4f8fd6)', marginBottom: '12px' }}>
             CRITICAL CUTTING DIMENSIONS & CLEARANCES
           </div>
 
@@ -713,7 +727,7 @@ Date: ${new Date().toLocaleDateString()}
               <tr style={{ borderBottom: '1px solid #1e283b' }}>
                 <td style={{ padding: '7px 4px', color: 'var(--text-secondary, #94a3b8)' }}>Chamber Length (L₃')</td>
                 <td style={{ padding: '7px 4px', fontWeight: 700, color: '#fff' }}>{fmt(chamberLen, 3)}</td>
-                <td style={{ padding: '7px 4px', color: 'var(--cad-cyan, #00f0ff)' }}>
+                <td style={{ padding: '7px 4px', color: 'var(--cad-cyan, #4f8fd6)' }}>
                   +{((chamberLen - cartridge.case_length) * 1000).toFixed(1)} thou trim
                 </td>
               </tr>
@@ -742,7 +756,7 @@ Date: ${new Date().toLocaleDateString()}
               </tr>
               <tr>
                 <td style={{ padding: '7px 4px', color: 'var(--text-secondary, #94a3b8)' }}>Bore / Groove (Area)</td>
-                <td style={{ padding: '7px 4px', fontWeight: 700, color: 'var(--cad-cyan, #00f0ff)' }}>
+                <td style={{ padding: '7px 4px', fontWeight: 700, color: 'var(--cad-cyan, #4f8fd6)' }}>
                   {fmt(nominalBore)} / {fmt(baseReamer.groove_diameter)}
                 </td>
                 <td style={{ padding: '7px 4px', color: 'var(--text-secondary, #94a3b8)' }}>
@@ -763,7 +777,7 @@ Date: ${new Date().toLocaleDateString()}
           padding: '16px',
         }}
       >
-        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cad-cyan, #00f0ff)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cad-cyan, #4f8fd6)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <Building size={16} />
           <span>GUNSMITH & PROJECT REQUISITION DETAILS</span>
         </div>

@@ -8,7 +8,7 @@ import {
   SetbackResult,
 } from '../types/cartridge';
 import { getBulletRadiusAt, getOgiveDistanceFromBaseAtDia, resolveBulletProfile } from './bullet';
-import { effectiveShoulderLength, getChamberBodyRadiusAt, isStraightWall } from './caseGeometry';
+import { effectiveShoulderLength, getBeltEndZ, getChamberBodyRadiusAt, isStraightWall } from './caseGeometry';
 import { getCartridgeStandardRef, lookupCaliberBoreStandard, resolveBoreAndGroove } from './standards';
 
 export function resolveChamberSpec(spec: CartridgeSpec): ReamerSpec {
@@ -29,11 +29,15 @@ export function resolveChamberSpec(spec: CartridgeSpec): ReamerSpec {
   const rimDepthClr = ov?.rim_depth_clearance ?? 0.0030;
   const headspaceClr = ov?.headspace_clearance ?? ref?.headspace_clearance ?? 0.0040;
 
-  const freeboreDia =
+  const rawFreeboreDia =
     ov?.freebore_diameter ??
     (sameCaliberAsRef && ref?.freebore_diameter !== undefined
       ? ref.freebore_diameter
       : spec.bullet_diameter + 0.0005);
+  const freeboreDia =
+    ov?.freebore_diameter !== undefined
+      ? rawFreeboreDia
+      : Math.max(rawFreeboreDia, spec.bullet_diameter + 0.0005);
 
   const freeboreLen =
     ov?.freebore_length ??
@@ -85,7 +89,7 @@ export function getChamberRadiusAt(spec: CartridgeSpec, z: number, precomputed?:
   }
 
   if (spec.rim_type === 'belted' && spec.belt_diameter) {
-    const beltEnd = spec.rim_thickness + spec.extractor_width + (spec.belt_width || 0.220) + 0.004;
+    const beltEnd = getBeltEndZ(spec) + 0.004;
     if (z <= beltEnd) {
       return (spec.belt_diameter + 0.002) / 2;
     }
@@ -421,12 +425,14 @@ export function analyzeSetback(oldSpec: CartridgeSpec, newSpec: CartridgeSpec): 
   const steps = 200;
   const zMax = Math.max(oldChamber.chamber_length + oldChamber.freebore_length, newChamber.chamber_length + newChamber.freebore_length);
   const dz = zMax / steps;
-  const boreCompatible = newChamber.groove_diameter >= oldChamber.groove_diameter - 0.002;
+  const boreCompatible =
+    newChamber.groove_diameter >= oldChamber.groove_diameter - 0.002 &&
+    newChamber.pilot_diameter >= oldChamber.pilot_diameter - 0.002;
 
   if (!boreCompatible) {
     canClean = false;
     interferences.push(
-      `Bore mismatch: Existing groove ${oldChamber.groove_diameter.toFixed(4)}" > New ${newChamber.groove_diameter.toFixed(4)}" (barrel replacement required)`
+      `Bore mismatch: Existing bore/groove ${oldChamber.pilot_diameter.toFixed(4)}"/${oldChamber.groove_diameter.toFixed(4)}" > New ${newChamber.pilot_diameter.toFixed(4)}"/${newChamber.groove_diameter.toFixed(4)}" (barrel replacement required)`
     );
   }
 
@@ -447,8 +453,17 @@ export function analyzeSetback(oldSpec: CartridgeSpec, newSpec: CartridgeSpec): 
   }
 
   let requiredSetback = 0;
-  if (!canClean && boreCompatible) {
-    const oldEnd = oldChamber.chamber_length + oldChamber.freebore_length;
+  let feasible = canClean;
+  let infeasibleReason: string | undefined;
+
+  if (!boreCompatible) {
+    feasible = false;
+    infeasibleReason = 'Existing barrel bore or groove diameter is larger than the target cartridge — barrel replacement is required.';
+  } else if (!canClean) {
+    const oldLeadeTan = Math.max(0.005, Math.tan((oldChamber.leade_angle_deg * Math.PI) / 180));
+    const oldLeadeLen = Math.max(0, (oldChamber.freebore_dia - oldChamber.pilot_diameter) / 2) / oldLeadeTan;
+    const oldChamberFullEnd = oldChamber.chamber_length + oldChamber.freebore_length + oldLeadeLen;
+
     for (let test = 1; test <= 400; test++) {
       const offset = test * 0.005;
       let cleanWithOffset = true;
@@ -456,7 +471,7 @@ export function analyzeSetback(oldSpec: CartridgeSpec, newSpec: CartridgeSpec): 
       for (let i = 0; i <= steps; i++) {
         const zNew = i * dz;
         const zOld = zNew + offset;
-        if (zOld > oldEnd) break;
+        if (zOld > oldChamberFullEnd) break;
         const rOld = getChamberRadiusAt(oldSpec, zOld, oldChamber);
         const rNew = getChamberRadiusAt(newSpec, zNew, newChamber);
 
@@ -468,13 +483,23 @@ export function analyzeSetback(oldSpec: CartridgeSpec, newSpec: CartridgeSpec): 
 
       if (cleanWithOffset) {
         requiredSetback = offset;
+        feasible = true;
         break;
+      }
+    }
+
+    if (!feasible) {
+      infeasibleReason = 'Required setback exceeds 2.000" maximum practical barrel tenon length — barrel replacement is required.';
+      if (interferences.length < 6) {
+        interferences.push('Exceeds 2.000" maximum practical setback (barrel replacement required).');
       }
     }
   }
 
   return {
     can_rechamber_clean: canClean,
+    rechamber_feasible: feasible,
+    infeasible_reason: infeasibleReason,
     required_setback_inches: Math.round(requiredSetback * 1000) / 1000,
     required_setback_mm: Math.round(requiredSetback * 25.4 * 100) / 100,
     interference_locations: interferences,

@@ -19,12 +19,30 @@ import {
   exportRangeStudioBallistics,
   exportWildcatSpec,
   generateDxf,
+  getBeltEndZ,
+  getBulletRadiusAt,
+  getCaseOuterSampleZ,
+  getExtractorBevelStartZ,
   getInnerRadiusAt,
+  getOuterRadiusAt,
   isStraightWall,
   parseGrtLoadXml,
   parseWildcatSpec,
+  resolveBulletProfile,
   resolveChamberSpec,
 } from '../index';
+import {
+  buildCaseAndBulletGeometries,
+  generateCartridgeStlBinary,
+} from '../../utils/cartridgeHelpers';
+import {
+  ACTION_PRESETS,
+  STANDARD_CALIBERS,
+  transformAckleyFireform,
+  transformActionTruncation,
+  transformNeckCaliber,
+} from '../../utils/wildcatting';
+import { generateFormingTypst, generateReamerTypst } from '../../utils/typstTemplates';
 
 describe('SAAMI / C.I.P. Benchmark Accuracy', () => {
   it('computes exact SAAMI headspace datum circles and lengths for benchmark rifle cartridges', () => {
@@ -300,10 +318,216 @@ describe('All 395 Real Built-in Presets Geometric Invariant Sweep', () => {
       expect(chamber.pilot_diameter).toBeLessThan(chamber.groove_diameter);
 
       const collision = analyzeChamberCollision(c, chamber);
+      expect(collision.has_interference, `${c.id} chamber interference: ${collision.issues.map((i) => i.message).join('; ')}`).toBe(false);
       expect(Number.isFinite(collision.jam_coal_in), `${c.id} finite jam COAL`).toBe(true);
 
       const stab = calculateMillerStability(c, 10, 2600);
       expect(Number.isFinite(stab.sg) && stab.sg > 0, `${c.id} finite Sg`).toBe(true);
     }
+  });
+});
+
+describe('Audit Regression Tests (Bullet Classification, Setback, Wildcatting, Interchange, Typst)', () => {
+  it('classifies Hornady/Barnes boat-tail bullets accurately without false "rn" substring matches', () => {
+    const cm65 = resolveBulletProfile(CARTRIDGE_PRESETS['65_creedmoor']);
+    expect(cm65.base_type).toBe('boat_tail');
+    expect(cm65.boat_tail_length_in).toBeGreaterThan(0.1);
+    expect(cm65.ogive_type).toBe('hybrid');
+    expect(cm65.material).toBe('polymer_tip');
+
+    const x39 = resolveBulletProfile(CARTRIDGE_PRESETS['762x39_russian']);
+    expect(x39.base_type).toBe('boat_tail');
+    expect(x39.ogive_type).not.toBe('round_nose');
+
+    // Genuine round-nose bullet still classifies as flat-base round-nose
+    const rnBullet = resolveBulletProfile({
+      ...CARTRIDGE_PRESETS['8x57_is_mauser'],
+      bullet_diameter: 0.323,
+      bullet_weight_grains: 170,
+      bullet_length: 1.035,
+      bullet_profile: undefined,
+    });
+    expect(rnBullet.base_type).toBe('flat_base');
+    expect(rnBullet.ogive_type).toBe('round_nose');
+
+    // Flagship SAAMI precision cartridges maintain positive jump to lands
+    for (const id of ['308_win', '65_creedmoor', '6_creedmoor', '6mm_arc', '300_prc']) {
+      const col = analyzeChamberCollision(CARTRIDGE_PRESETS[id]);
+      expect(col.has_interference, `${id} interference`).toBe(false);
+      expect(col.jump_to_lands_in, `${id} positive lands jump`).toBeGreaterThan(0);
+    }
+  });
+
+  it('distinguishes infeasible bore-mismatch rechambering from valid barrel setback', () => {
+    const feasible = analyzeSetback(CARTRIDGE_PRESETS['30_06_springfield'], CARTRIDGE_PRESETS['308_win']);
+    expect(feasible.can_rechamber_clean).toBe(false);
+    expect(feasible.rechamber_feasible).toBe(true);
+    expect(feasible.required_setback_inches).toBeGreaterThan(0.35);
+
+    const infeasible = analyzeSetback(CARTRIDGE_PRESETS['308_win'], CARTRIDGE_PRESETS['223_rem']);
+    expect(infeasible.can_rechamber_clean).toBe(false);
+    expect(infeasible.rechamber_feasible).toBe(false);
+    expect(infeasible.infeasible_reason).toBeTruthy();
+  });
+
+  it('preserves geometric invariants across wildcat necking, Ackley fireforming, and action truncation', () => {
+    const win308 = CARTRIDGE_PRESETS['308_win'];
+    const cal224 = STANDARD_CALIBERS.find((c) => Math.abs(c.inches - 0.224) < 0.001)!;
+    const necked = transformNeckCaliber(win308, cal224).cartridge;
+    expect(Math.abs(effectiveShoulderLength(necked) - necked.shoulder_length)).toBeLessThan(0.002);
+    expect(necked.body_length + effectiveShoulderLength(necked)).toBeLessThan(necked.case_length);
+    expect(necked.bore_diameter).toBeUndefined();
+    expect(necked.bullet_profile).toBeUndefined();
+
+    const rem280 = CARTRIDGE_PRESETS['280_rem'];
+    const ackley = transformAckleyFireform(rem280, 40.0, 0.012).cartridge;
+    expect(Math.abs(effectiveShoulderLength(ackley) - ackley.shoulder_length)).toBeLessThan(0.002);
+    expect(ackley.body_length + effectiveShoulderLength(ackley)).toBeLessThan(ackley.case_length);
+    expect(Math.abs(ackley.case_length + ackley.bullet_length - ackley.seating_depth - ackley.coal)).toBeLessThan(0.002);
+
+    const ar15 = ACTION_PRESETS.find((a) => a.id === 'ar15')!;
+    const truncated = transformActionTruncation(win308, ar15);
+    expect(truncated.body_length + effectiveShoulderLength(truncated)).toBeLessThan(truncated.case_length);
+    expect(Math.abs(truncated.case_length + truncated.bullet_length - truncated.seating_depth - truncated.coal)).toBeLessThan(0.002);
+  });
+
+  it('round-trips non-.308 LoadBench recipes accurately and sanitizes malformed JSON specs', () => {
+    const rem223 = CARTRIDGE_PRESETS['223_rem'];
+    const lbJson = exportLoadBenchRecipe(rem223);
+    const parsed = parseWildcatSpec(lbJson);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.bullet_diameter).toBeCloseTo(rem223.bullet_diameter, 3);
+    expect(parsed!.neck_diameter_mouth).toBeCloseTo(rem223.neck_diameter_mouth, 3);
+    expect(parsed!.base_diameter).toBeCloseTo(rem223.base_diameter, 3);
+    expect(parsed!.max_pressure_bar).toBe(rem223.max_pressure_bar);
+
+    const malformed = parseWildcatSpec(JSON.stringify({
+      name: 'Malformed Test',
+      case_length: -5,
+      bullet_diameter: 0.308,
+      base_diameter: Number.NaN,
+      coal: -1,
+    }));
+    expect(malformed).not.toBeNull();
+    const vol = calculateVolumetrics(malformed!);
+    expect(Number.isFinite(vol.overflow_capacity_grains_h2o)).toBe(true);
+    expect(vol.overflow_capacity_grains_h2o).toBeGreaterThan(0);
+  });
+
+  it('includes exact rim, beveled extractor groove, and SAAMI belt axial breakpoints in case outer sampling', () => {
+    const wm = CARTRIDGE_PRESETS['300_win_mag'];
+    const zs = getCaseOuterSampleZ(wm, 80, 0);
+    const zGrooveEnd = wm.rim_thickness + wm.extractor_width;
+    const zBevelStart = getExtractorBevelStartZ(wm);
+    const zBeltEnd = getBeltEndZ(wm);
+    expect(zBeltEnd).toBeCloseTo(0.220, 4);
+    expect(zBevelStart).toBeLessThan(zGrooveEnd);
+    expect(zs.some((z) => Math.abs(z - wm.rim_thickness) < 1e-4)).toBe(true);
+    expect(zs.some((z) => Math.abs(z - zBevelStart) < 1e-4)).toBe(true);
+    expect(zs.some((z) => Math.abs(z - zGrooveEnd) < 1e-4)).toBe(true);
+    expect(zs.some((z) => Math.abs(z - zBeltEnd) < 1e-4)).toBe(true);
+
+    // Midpoint along extractor bevel must transition smoothly between groove floor and belt/body wall
+    const zBevelMid = (zBevelStart + zGrooveEnd) / 2;
+    const rMid = getOuterRadiusAt(wm, zBevelMid);
+    expect(rMid).toBeGreaterThan(wm.extractor_diameter / 2);
+    expect(rMid).toBeLessThan((wm.belt_diameter || wm.base_diameter) / 2);
+  });
+
+  it('models smooth round-nose domes, heeled rimfire steps, polymer tips, hollow-point cavities, and Nagant recessed bullets', () => {
+    // 1. Round-nose handgun bullet (.45 ACP 230gr FMJ RN) forms a smooth dome instead of a flat nose cliff
+    const acp45 = CARTRIDGE_PRESETS['45_acp'];
+    const acpProfile = resolveBulletProfile(acp45);
+    expect(acpProfile.ogive_type).toBe('round_nose');
+    expect(acpProfile.meplat_diameter_in).toBeLessThan(acp45.bullet_diameter * 0.15);
+    const rTip = getBulletRadiusAt(acp45, acp45.bullet_length, acpProfile);
+    const rNearTip = getBulletRadiusAt(acp45, acp45.bullet_length * 0.92, acpProfile);
+    expect(rNearTip).toBeGreaterThan(rTip);
+    expect(rNearTip).toBeLessThan(acp45.bullet_diameter / 2);
+
+    // 1b. JHP handgun bullet (9x19mm 124gr JHP) populates hollow-point cavity geometry
+    const luger = CARTRIDGE_PRESETS['9mm_parabellum'];
+    const lugerProfile = resolveBulletProfile(luger);
+    expect(lugerProfile.hollow_point_dia_in).toBeGreaterThan(0.1);
+    expect(lugerProfile.hollow_point_depth_in).toBeGreaterThan(0.1);
+
+    // 2. Heeled .22 LR rimfire bullet steps down inside the case mouth
+    const lr22 = CARTRIDGE_PRESETS['22_lr'];
+    const lrProfile = resolveBulletProfile(lr22);
+    expect(lrProfile.is_heeled).toBe(true);
+    const rHeel = getBulletRadiusAt(lr22, 0.05, lrProfile);
+    const rExposed = getBulletRadiusAt(lr22, lr22.seating_depth + 0.05, lrProfile);
+    const rCaseInner = lr22.neck_diameter_mouth / 2 - lr22.neck_wall_thickness;
+    expect(rHeel).toBeLessThanOrEqual(rCaseInner + 1e-4);
+    expect(rExposed).toBeCloseTo(lr22.bullet_diameter / 2, 4);
+
+    // 3. Polymer-tipped rifle cartridge builds distinct polymerTipGeo + valid binary STL
+    const creedmoor = CARTRIDGE_PRESETS['65_creedmoor'];
+    const { caseGeo, bulletGeo, polymerTipGeo } = buildCaseAndBulletGeometries(creedmoor);
+    expect(caseGeo.attributes.position.count).toBeGreaterThan(100);
+    expect(bulletGeo.attributes.position.count).toBeGreaterThan(100);
+    expect(polymerTipGeo).not.toBeNull();
+    caseGeo.dispose();
+    bulletGeo.dispose();
+    polymerTipGeo?.dispose();
+
+    // 4. Recessed Nagant bullet exports cleanly to binary STL without NaN or empty mesh
+    const nagant = CARTRIDGE_PRESETS['762x38r_nagant'];
+    const stl = generateCartridgeStlBinary(nagant);
+    expect(stl.byteLength).toBeGreaterThan(1000);
+  });
+
+  it('maintains zero geometry anomalies across all real cartridge presets', () => {
+    const anomalies: string[] = [];
+    for (const [id, spec] of Object.entries(CARTRIDGE_PRESETS)) {
+      if (id === 'little_boy_ordnance') continue;
+
+      if (spec.rim_type === 'rimmed' || spec.rim_type === 'rimfire') {
+        if (spec.extractor_width > 0) anomalies.push(`${id}: rimmed/rimfire has extractor_width=${spec.extractor_width}`);
+      } else {
+        if (spec.extractor_diameter <= 0 || spec.extractor_diameter >= spec.base_diameter) {
+          anomalies.push(`${id}: invalid extractor_diameter=${spec.extractor_diameter} vs base=${spec.base_diameter}`);
+        }
+      }
+
+      if (spec.rim_type === 'rebated' && spec.rim_diameter >= spec.base_diameter - 0.005) {
+        anomalies.push(`${id}: rebated rim (${spec.rim_diameter}) is not smaller than base (${spec.base_diameter})`);
+      }
+
+      if (spec.rim_type !== 'rimfire') {
+        const innerMouth = spec.neck_diameter_mouth - 2 * spec.neck_wall_thickness;
+        if (innerMouth < spec.bullet_diameter - 0.006) {
+          anomalies.push(`${id}: inner mouth ${innerMouth.toFixed(4)} < bullet ${spec.bullet_diameter}`);
+        }
+      }
+
+      if (spec.body_length > spec.case_length + 1e-4) {
+        anomalies.push(`${id}: body_length (${spec.body_length}) > case_length (${spec.case_length})`);
+      }
+
+      if (spec.rim_type === 'belted' && getBeltEndZ(spec) <= spec.rim_thickness + spec.extractor_width) {
+        anomalies.push(`${id}: belt end does not extend past extractor groove`);
+      }
+    }
+    expect(anomalies).toEqual([]);
+  });
+
+  it('generates syntactically valid Typst reamer and forming sheets with exact datum and chamber lengths', () => {
+    const win308 = CARTRIDGE_PRESETS['308_win'];
+    const reamer = resolveChamberSpec(win308);
+    const typst = generateReamerTypst(win308, reamer, 'PTG');
+    // Symbol cells must wrap underscores in inline raw backticks so Typst never parses unclosed italics
+    expect(typst).toContain('[`D_pilot`]');
+    expect(typst).toContain('[`L1_ch`]');
+    expect(typst).not.toContain('[D_pilot]');
+    expect(typst).not.toContain('bore bore');
+    // Datum diameter must be 0.4000" (SAAMI datum), not shoulder_start_diameter (0.454")
+    expect(typst).toContain('0.4000"');
+    // Chamber body length must include headspace clearance
+    expect(typst).toContain((win308.body_length + reamer.headspace_clearance).toFixed(4));
+
+    const formingTypst = generateFormingTypst(win308, CARTRIDGE_PRESETS['30_06_springfield'], ['Trim case', 'Full-length size']);
+    expect(formingTypst).toContain('Step 1:');
+    expect(formingTypst).toContain('Step 2:');
   });
 });

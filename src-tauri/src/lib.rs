@@ -1,8 +1,10 @@
 use std::io::Write;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use tauri_plugin_opener::OpenerExt;
 
 static TEMP_FILE_SEQ: AtomicU64 = AtomicU64::new(0);
+const MAX_OPEN_FILE_BYTES: u64 = 10 * 1024 * 1024;
 
 fn next_temp_file_path(prefix: &str, ext: &str) -> std::path::PathBuf {
     let timestamp = std::time::SystemTime::now()
@@ -15,39 +17,46 @@ fn next_temp_file_path(prefix: &str, ext: &str) -> std::path::PathBuf {
 }
 
 fn sanitize_filename_stem(title: &str) -> String {
-    title
+    let cleaned: String = title
         .chars()
         .map(|c| if c.is_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
-        .collect()
+        .collect();
+    if cleaned.is_empty() {
+        "document".to_string()
+    } else {
+        cleaned
+    }
 }
 
-fn open_with_system_viewer(file_path: &std::path::Path, context_label: &str) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    {
-        Command::new("open")
-            .arg(file_path)
-            .spawn()
-            .map_err(|e| format!("Failed to launch {context_label}: {e}"))?;
+fn inject_print_script(html_content: String) -> String {
+    if html_content.contains("window.print()") {
+        return html_content;
     }
-
-    #[cfg(target_os = "windows")]
-    {
-        let path_str = file_path.to_string_lossy().to_string();
-        Command::new("cmd")
-            .args(["/C", "start", "", &path_str])
-            .spawn()
-            .map_err(|e| format!("Failed to launch {context_label}: {e}"))?;
+    let script = "\n<script>window.addEventListener('load', function() { setTimeout(function() { window.focus(); window.print(); }, 350); });</script>\n";
+    let lower = html_content.to_ascii_lowercase();
+    if let Some(idx) = lower.rfind("</body>") {
+        let mut out = String::with_capacity(html_content.len() + script.len());
+        out.push_str(&html_content[..idx]);
+        out.push_str(script);
+        out.push_str(&html_content[idx..]);
+        out
+    } else if let Some(idx) = lower.rfind("</html>") {
+        let mut out = String::with_capacity(html_content.len() + script.len());
+        out.push_str(&html_content[..idx]);
+        out.push_str(script);
+        out.push_str(&html_content[idx..]);
+        out
+    } else {
+        format!("{html_content}{script}")
     }
+}
 
-    #[cfg(target_os = "linux")]
-    {
-        Command::new("xdg-open")
-            .arg(file_path)
-            .spawn()
-            .map_err(|e| format!("Failed to launch {context_label}: {e}"))?;
+fn read_text_file_bounded(path: &std::path::Path) -> Option<String> {
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > MAX_OPEN_FILE_BYTES {
+        return None;
     }
-
-    Ok(())
+    std::fs::read_to_string(path).ok()
 }
 
 fn find_typst_binary() -> Option<std::path::PathBuf> {
@@ -70,66 +79,96 @@ fn check_typst_available() -> bool {
 }
 
 #[tauri::command]
-fn compile_typst_pdf(typst_source: String) -> Result<Vec<u8>, String> {
-    let typst_bin = find_typst_binary()
-        .ok_or_else(|| "Typst binary not found on PATH or standard Homebrew locations".to_string())?;
+async fn compile_typst_pdf(typst_source: String) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let typst_bin = find_typst_binary().ok_or_else(|| {
+            "Typst binary not found on PATH or standard Homebrew locations".to_string()
+        })?;
 
-    let mut child = Command::new(&typst_bin)
-        .args(["compile", "-", "-"])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("Failed to spawn typst binary: {e}"))?;
+        let mut child = Command::new(&typst_bin)
+            .args(["compile", "-", "-"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("Failed to spawn typst binary: {e}"))?;
 
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(typst_source.as_bytes())
-            .map_err(|e| format!("Failed to write to typst stdin: {e}"))?;
-    }
+        let writer_handle = child.stdin.take().map(|mut stdin| {
+            std::thread::spawn(move || stdin.write_all(typst_source.as_bytes()))
+        });
 
-    let output = child
-        .wait_with_output()
-        .map_err(|e| format!("Typst execution failed: {e}"))?;
+        let output = child
+            .wait_with_output()
+            .map_err(|e| format!("Typst execution failed: {e}"))?;
 
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        let err_msg = String::from_utf8_lossy(&output.stderr);
-        Err(format!("Typst compilation error: {err_msg}"))
-    }
+        if let Some(handle) = writer_handle {
+            match handle.join() {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) if !output.status.success() => {
+                    let err_msg = String::from_utf8_lossy(&output.stderr);
+                    return Err(format!("Typst compilation error ({e}): {err_msg}"));
+                }
+                Ok(Err(e)) => return Err(format!("Failed to write to typst stdin: {e}")),
+                Err(_) => return Err("Typst stdin writer thread panicked".to_string()),
+            }
+        }
+
+        if output.status.success() {
+            Ok(output.stdout)
+        } else {
+            let err_msg = String::from_utf8_lossy(&output.stderr);
+            Err(format!("Typst compilation error: {err_msg}"))
+        }
+    })
+    .await
+    .map_err(|e| format!("Typst worker task failed: {e}"))?
 }
 
 #[tauri::command]
-fn trigger_system_print(html_content: String, _title: String) -> Result<String, String> {
-    let file_path = next_temp_file_path("wildcat_print", "html");
+async fn trigger_system_print(
+    app: tauri::AppHandle,
+    html_content: String,
+    _title: String,
+) -> Result<String, String> {
+    let file_path = tauri::async_runtime::spawn_blocking(move || -> Result<std::path::PathBuf, String> {
+        let path = next_temp_file_path("wildcat_print", "html");
+        let final_html = inject_print_script(html_content);
+        std::fs::write(&path, final_html)
+            .map_err(|e| format!("Failed to write temporary print file: {e}"))?;
+        Ok(path)
+    })
+    .await
+    .map_err(|e| format!("Print file task failed: {e}"))??;
 
-    let final_html = if html_content.contains("window.print()") {
-        html_content
-    } else {
-        format!(
-            "{html_content}\n<script>window.addEventListener('load', function() {{ setTimeout(function() {{ window.focus(); window.print(); }}, 350); }});</script>"
-        )
-    };
-
-    std::fs::write(&file_path, final_html)
-        .map_err(|e| format!("Failed to write temporary print file: {e}"))?;
-
-    open_with_system_viewer(&file_path, "system print viewer")?;
-    Ok(file_path.to_string_lossy().to_string())
+    let path_str = file_path.to_string_lossy().to_string();
+    app.opener()
+        .open_path(&path_str, None::<&str>)
+        .map_err(|e| format!("Failed to launch system print viewer: {e}"))?;
+    Ok(path_str)
 }
 
 #[tauri::command]
-fn trigger_system_pdf_print(pdf_data: Vec<u8>, title: String) -> Result<String, String> {
-    let clean_title = sanitize_filename_stem(&title);
-    let prefix = format!("wildcat_{clean_title}");
-    let file_path = next_temp_file_path(&prefix, "pdf");
+async fn trigger_system_pdf_print(
+    app: tauri::AppHandle,
+    pdf_data: Vec<u8>,
+    title: String,
+) -> Result<String, String> {
+    let file_path = tauri::async_runtime::spawn_blocking(move || -> Result<std::path::PathBuf, String> {
+        let clean_title = sanitize_filename_stem(&title);
+        let prefix = format!("wildcat_{clean_title}");
+        let path = next_temp_file_path(&prefix, "pdf");
+        std::fs::write(&path, pdf_data)
+            .map_err(|e| format!("Failed to write temporary PDF: {e}"))?;
+        Ok(path)
+    })
+    .await
+    .map_err(|e| format!("PDF file task failed: {e}"))??;
 
-    std::fs::write(&file_path, pdf_data)
-        .map_err(|e| format!("Failed to write temporary PDF: {e}"))?;
-
-    open_with_system_viewer(&file_path, "PDF viewer")?;
-    Ok(file_path.to_string_lossy().to_string())
+    let path_str = file_path.to_string_lossy().to_string();
+    app.opener()
+        .open_path(&path_str, None::<&str>)
+        .map_err(|e| format!("Failed to launch PDF viewer: {e}"))?;
+    Ok(path_str)
 }
 
 #[cfg(target_os = "macos")]
@@ -142,11 +181,15 @@ pub struct OpenedFilePayload {
     pub content: String,
 }
 
-pub struct PendingOpenFile(pub std::sync::Mutex<Option<OpenedFilePayload>>);
+pub struct PendingOpenFile {
+    pub payload: std::sync::Mutex<Option<OpenedFilePayload>>,
+    pub frontend_ready: AtomicBool,
+}
 
 #[tauri::command]
 fn get_pending_open_file(state: tauri::State<'_, PendingOpenFile>) -> Option<OpenedFilePayload> {
-    let mut lock = state.0.lock().ok()?;
+    state.frontend_ready.store(true, Ordering::SeqCst);
+    let mut lock = state.payload.lock().ok()?;
     lock.take()
 }
 
@@ -159,25 +202,23 @@ fn restart_app(app: tauri::AppHandle) {
 pub fn run() {
     let initial_file = std::env::args().nth(1).and_then(|arg| {
         let p = std::path::Path::new(&arg);
-        if p.is_file() {
-            let name = p
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("Cartridge File")
-                .to_string();
-            std::fs::read_to_string(p)
-                .ok()
-                .map(|content| OpenedFilePayload {
-                    name,
-                    path: arg,
-                    content,
-                })
-        } else {
-            None
-        }
+        let content = read_text_file_bounded(p)?;
+        let name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("Cartridge File")
+            .to_string();
+        Some(OpenedFilePayload {
+            name,
+            path: arg,
+            content,
+        })
     });
 
-    let pending_state = PendingOpenFile(std::sync::Mutex::new(initial_file));
+    let pending_state = PendingOpenFile {
+        payload: std::sync::Mutex::new(initial_file),
+        frontend_ready: AtomicBool::new(false),
+    };
 
     let app = tauri::Builder::default()
         .manage(pending_state)
@@ -207,18 +248,28 @@ pub fn run() {
                         .and_then(|n| n.to_str())
                         .unwrap_or("Cartridge File")
                         .to_string();
-                    if let Ok(content) = std::fs::read_to_string(&file_path) {
+                    if let Some(content) = read_text_file_bounded(&file_path) {
                         let payload = OpenedFilePayload {
                             name,
                             path: path_str,
                             content,
                         };
-                        if let Some(state) = _app_handle.try_state::<PendingOpenFile>() {
-                            if let Ok(mut lock) = state.0.lock() {
-                                *lock = Some(payload.clone());
-                            }
+                        let ready = _app_handle
+                            .try_state::<PendingOpenFile>()
+                            .map(|state| {
+                                if state.frontend_ready.load(Ordering::SeqCst) {
+                                    true
+                                } else {
+                                    if let Ok(mut lock) = state.payload.lock() {
+                                        *lock = Some(payload.clone());
+                                    }
+                                    false
+                                }
+                            })
+                            .unwrap_or(false);
+                        if ready {
+                            let _ = _app_handle.emit("wildcat://open-file", &payload);
                         }
-                        let _ = _app_handle.emit("wildcat://open-file", &payload);
                     }
                 }
             }
@@ -242,5 +293,19 @@ mod tests {
     fn test_sanitize_filename_stem_strips_path_separators() {
         assert_eq!(sanitize_filename_stem(".308 Win / 7.62 NATO"), "_308_Win___7_62_NATO");
         assert_eq!(sanitize_filename_stem("6.5_CM-Reamer"), "6_5_CM-Reamer");
+        assert_eq!(sanitize_filename_stem(""), "document");
+    }
+
+    #[test]
+    fn test_inject_print_script_places_before_closing_body() {
+        let html = "<!DOCTYPE html><html><body><p>Sheet</p></body></html>".to_string();
+        let injected = inject_print_script(html);
+        let script_idx = injected.find("<script>").expect("script injected");
+        let body_idx = injected.rfind("</body>").expect("closing body present");
+        assert!(script_idx < body_idx);
+
+        // Idempotent when window.print() is already present
+        let already = "<html><body><script>window.print()</script></body></html>".to_string();
+        assert_eq!(inject_print_script(already.clone()), already);
     }
 }

@@ -6,6 +6,7 @@ import {
 import { 
   analyzeCaseForming, 
   calculateVolumetricsFrontend,
+  effectiveShoulderLength,
   getOuterRadiusAt 
 } from '../../utils/volumetrics';
 import { 
@@ -73,12 +74,21 @@ export const FormingModal: React.FC<FormingModalProps> = ({
 
   const donorCartridge = allAvailable[selectedDonorId] || allPresets['308_win'];
 
-  const formingResult: CaseFormingResult = useMemo(() => {
+  const formingResult: CaseFormingResult | null = useMemo(() => {
+    if (!isOpen) return null;
     return analyzeCaseForming(donorCartridge, activeCartridge);
-  }, [donorCartridge, activeCartridge]);
+  }, [isOpen, donorCartridge, activeCartridge]);
 
-  const donorVol = useMemo(() => calculateVolumetricsFrontend(donorCartridge), [donorCartridge]);
-  const wildcatVol = useMemo(() => calculateVolumetricsFrontend(activeCartridge), [activeCartridge]);
+  const donorVol = useMemo(
+    () => (isOpen ? calculateVolumetricsFrontend(donorCartridge) : null),
+    [isOpen, donorCartridge]
+  );
+  const wildcatVol = useMemo(
+    () => (isOpen ? calculateVolumetricsFrontend(activeCartridge) : null),
+    [isOpen, activeCartridge]
+  );
+
+  if (!isOpen || !formingResult || !donorVol || !wildcatVol) return null;
 
   const volumeDeltaH2O = wildcatVol.overflow_capacity_grains_h2o - donorVol.overflow_capacity_grains_h2o;
   const volumeDeltaPct = donorVol.overflow_capacity_grains_h2o > 0 
@@ -283,8 +293,6 @@ export const FormingModal: React.FC<FormingModalProps> = ({
     openStandalonePrintWindow(printHtml, `Case Forming - ${activeCartridge.name}`);
   };
 
-  if (!isOpen) return null;
-
   // SVG Drawing dimensions for overlay
   const maxLen = Math.max(donorCartridge.case_length, activeCartridge.case_length);
   const maxDia = Math.max(donorCartridge.rim_diameter, activeCartridge.rim_diameter, donorCartridge.base_diameter, activeCartridge.base_diameter);
@@ -338,14 +346,14 @@ export const FormingModal: React.FC<FormingModalProps> = ({
       <div
         style={{
           background: '#0c1018',
-          border: '1px solid rgba(0, 210, 255, 0.3)',
+          border: '1px solid rgba(79, 143, 214, 0.3)',
           borderRadius: '10px',
           width: '920px',
           maxWidth: '96vw',
           maxHeight: '92vh',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 24px 48px rgba(0,0,0,0.85), 0 0 24px rgba(0, 210, 255, 0.12)',
+          boxShadow: '0 24px 48px rgba(0,0,0,0.85)',
           overflow: 'hidden',
         }}
         onClick={(e) => e.stopPropagation()}
@@ -504,7 +512,7 @@ export const FormingModal: React.FC<FormingModalProps> = ({
             </div>
 
             {/* Transition Arrow */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'var(--cad-cyan, #00f0ff)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'var(--cad-cyan, #4f8fd6)' }}>
               <ArrowRight size={22} />
               <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.5px' }}>TRANSFORM</span>
             </div>
@@ -512,13 +520,13 @@ export const FormingModal: React.FC<FormingModalProps> = ({
             {/* Target Wildcat Box */}
             <div
               style={{
-                background: 'rgba(0, 210, 255, 0.05)',
-                border: '1px solid rgba(0, 210, 255, 0.25)',
+                background: 'rgba(79, 143, 214, 0.05)',
+                border: '1px solid rgba(79, 143, 214, 0.25)',
                 borderRadius: '8px',
                 padding: '12px 14px',
               }}
             >
-              <label style={{ fontSize: '10px', color: 'var(--cad-cyan, #00f0ff)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
+              <label style={{ fontSize: '10px', color: 'var(--cad-cyan, #4f8fd6)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
                 Target Custom Wildcat
               </label>
               <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', padding: '6px 0' }}>
@@ -551,8 +559,8 @@ export const FormingModal: React.FC<FormingModalProps> = ({
                   <span style={{ width: '12px', height: '2px', background: '#f0883e', borderBottom: '1px dashed #f0883e' }} />
                   Parent Donor ({donorCartridge.name})
                 </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--cad-cyan, #00f0ff)' }}>
-                  <span style={{ width: '12px', height: '2px', background: '#00f0ff' }} />
+                <span style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--cad-cyan, #4f8fd6)' }}>
+                  <span style={{ width: '12px', height: '2px', background: '#4f8fd6' }} />
                   Target Wildcat ({activeCartridge.name})
                 </span>
               </div>
@@ -575,33 +583,38 @@ export const FormingModal: React.FC<FormingModalProps> = ({
                 {/* Target Wildcat Outline (cyan solid) */}
                 <path
                   d={wildcatPath}
-                  fill="rgba(0, 210, 255, 0.12)"
-                  stroke="#00f0ff"
+                  fill="rgba(79, 143, 214, 0.12)"
+                  stroke="#4f8fd6"
                   strokeWidth="1.8"
                 />
 
-                {/* Internal Doughnut Danger Callout Marker */}
-                {formingResult.doughnut_risk !== 'none' && (
-                  <g>
-                    <circle
-                      cx={padX + activeCartridge.body_length * scaleX}
-                      cy={centerY - (activeCartridge.neck_diameter_mouth / 2) * scaleY}
-                      r="7"
-                      fill="#ef4444"
-                      opacity="0.8"
-                    />
-                    <text
-                      x={padX + activeCartridge.body_length * scaleX + 10}
-                      y={centerY - (activeCartridge.neck_diameter_mouth / 2) * scaleY - 6}
-                      fill="#f87171"
-                      fontSize="9"
-                      fontFamily="monospace"
-                      fontWeight="bold"
-                    >
-                      DOUGHNUT ZONE
-                    </text>
-                  </g>
-                )}
+                {/* Internal Doughnut Danger Callout Marker (at neck-shoulder junction L2) */}
+                {formingResult.doughnut_risk !== 'none' && (() => {
+                  const neckShoulderZ = activeCartridge.body_length + effectiveShoulderLength(activeCartridge);
+                  const markerX = padX + neckShoulderZ * scaleX;
+                  const markerY = centerY - ((activeCartridge.neck_diameter_base || activeCartridge.neck_diameter_mouth) / 2) * scaleY;
+                  return (
+                    <g>
+                      <circle
+                        cx={markerX}
+                        cy={markerY}
+                        r="7"
+                        fill="#ef4444"
+                        opacity="0.8"
+                      />
+                      <text
+                        x={markerX + 10}
+                        y={markerY - 6}
+                        fill="#f87171"
+                        fontSize="9"
+                        fontFamily="monospace"
+                        fontWeight="bold"
+                      >
+                        DOUGHNUT ZONE
+                      </text>
+                    </g>
+                  );
+                })()}
               </svg>
             </div>
           </div>
@@ -745,15 +758,15 @@ export const FormingModal: React.FC<FormingModalProps> = ({
               <div 
                 onClick={() => setFireformingMethod('mild_load')}
                 style={{ 
-                  background: fireformingMethod === 'mild_load' ? 'rgba(0, 210, 255, 0.08)' : '#121722', 
+                  background: fireformingMethod === 'mild_load' ? 'rgba(79, 143, 214, 0.08)' : '#121722', 
                   padding: '10px 12px', 
                   borderRadius: '6px', 
-                  border: fireformingMethod === 'mild_load' ? '1px solid var(--cad-cyan, #00f0ff)' : '1px solid #1e283b',
+                  border: fireformingMethod === 'mild_load' ? '1px solid var(--cad-cyan, #4f8fd6)' : '1px solid #1e283b',
                   cursor: 'pointer',
                   transition: 'all 0.15s'
                 }}
               >
-                <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--cad-cyan, #00f0ff)', marginBottom: '4px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--cad-cyan, #4f8fd6)', marginBottom: '4px' }}>
                   Method 1: Mild Live Fire-Forming Load {fireformingMethod === 'mild_load' ? '(Selected)' : ''}
                 </div>
                 <p style={{ fontSize: '11px', color: 'var(--text-secondary, #94a3b8)', margin: 0, lineHeight: 1.5 }}>
@@ -791,7 +804,7 @@ export const FormingModal: React.FC<FormingModalProps> = ({
               padding: '14px',
             }}
           >
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cad-cyan, #00f0ff)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cad-cyan, #4f8fd6)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Layers size={15} />
               <span>RECOMMENDED STEP-BY-STEP FORMING PROTOCOL</span>
             </div>
@@ -814,8 +827,8 @@ export const FormingModal: React.FC<FormingModalProps> = ({
                       width: '20px',
                       height: '20px',
                       borderRadius: '50%',
-                      background: 'rgba(0, 210, 255, 0.15)',
-                      color: 'var(--cad-cyan, #00f0ff)',
+                      background: 'rgba(79, 143, 214, 0.15)',
+                      color: 'var(--cad-cyan, #4f8fd6)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -848,7 +861,7 @@ export const FormingModal: React.FC<FormingModalProps> = ({
           <button
             onClick={onClose}
             style={{
-              background: 'var(--cad-cyan, #00d2ff)',
+              background: 'var(--cad-cyan, #4f8fd6)',
               color: '#0a0d14',
               border: 'none',
               borderRadius: '5px',

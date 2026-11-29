@@ -7,7 +7,8 @@
   <meta name="description" content="Open-source desktop cartridge design software and chamber reamer CAD suite. 396 verified SAAMI/CIP/Wildcat presets, 1,000-slice Simpson volumetrics, and native .wildcat, .loadbench, .rsb, .vol, .dxf, and .stl export.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <link rel="canonical" href="https://wildcat.armstrader.store/">
-  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="alternate icon" type="image/png" href="assets/icon.png">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Wildcat Studio">
@@ -33,7 +34,7 @@
     "name": "Wildcat Studio",
     "operatingSystem": "macOS (Apple Silicon & Intel), Windows 10/11 (x64 & ARM64), Linux (x64 & ARM64)",
     "applicationCategory": "DesignApplication",
-    "softwareVersion": "1.1.1",
+    "softwareVersion": "1.2.0",
     "license": "https://opensource.org/licenses/MIT",
     "url": "https://wildcat.armstrader.store/",
     "downloadUrl": "https://github.com/cook0001/wildcat-studio/releases",
@@ -60,7 +61,7 @@
   <header class="site-header">
     <nav class="nav-inner" aria-label="Main navigation">
       <a href="./" class="brand">
-        <img src="assets/icon.png" alt="Wildcat Studio icon" width="32" height="32">
+        <img src="assets/favicon.svg" alt="Wildcat Studio icon" width="30" height="30">
         <span>Wildcat Studio <span class="brand-sub">wildcat.armstrader.store</span></span>
       </a>
       <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-label="Toggle navigation menu">Menu</button>
@@ -77,20 +78,12 @@
 
   <main class="container">
     <section class="hero">
-      <img src="assets/icon.png" alt="Wildcat Studio application icon" width="84" height="84" class="hero-icon">
-      <div class="pill">MIT Open Source &bull; Tauri v2 &bull; Offline Desktop CAD</div>
-      <h1>Precision <span>Cartridge Design</span> &amp; Chamber Reamer CAD</h1>
+      <img src="assets/favicon.svg" alt="Wildcat Studio application icon" width="76" height="76" class="hero-icon">
+      <div class="hero-meta">MIT Open Source &bull; Tauri 2 &bull; Offline Desktop CAD</div>
+      <h1>Cartridge CAD &amp; <span>Chamber Reamer</span> Suite</h1>
       <p class="hero-lead">
-        Cross-platform 2D vector cartridge drafting, Three.js 3D solid &amp; cutaway modeling, 1,000-slice Simpson composite volumetric integration, and chamber reamer tooling specifications for wildcatters, gunsmiths, and ballistics researchers.
+        Cross-platform 2D vector cartridge drafting, Three.js 3D solid and cutaway modeling, 1,000-slice Simpson composite volumetric integration, and chamber reamer tooling specifications for wildcatters, gunsmiths, and ballistics researchers.
       </p>
-      <div class="chips">
-        <span class="chip">396 Verified Presets</span>
-        <span class="chip">1:1 Screen Calibration</span>
-        <span class="chip">MMC vs LMC Tolerance</span>
-        <span class="chip">DXF / STL / VOL / LoadBench</span>
-        <span class="chip">Minisign Auto-Updater</span>
-        <span class="chip">Zero Telemetry</span>
-      </div>
     </section>
 
     <section class="panel" id="download">
@@ -217,7 +210,7 @@
 
     <div class="section-head">
       <h2>Core Engineering Capabilities</h2>
-      <span class="section-sub">Unified Rust + TypeScript geometry math without legacy desktop lock-in</span>
+      <span class="section-sub">Unified TypeScript CAD/physics engine inside a native Tauri 2 Rust desktop shell</span>
     </div>
     <section class="grid-3">
       <article class="card">
@@ -253,7 +246,7 @@
       <article class="card">
         <div>
           <h3>CAD Vector, Mesh &amp; Data Exports</h3>
-          <p>Export layered symmetric AutoCAD <code>.dxf</code> contours, watertight 3D binary <code>.stl</code> meshes, QuickLOAD <code>.vol</code> interchange, <code>.wildcat</code> specs, <code>.loadbench</code> recipes, and <code>.rsb</code> ballistic payloads.</p>
+          <p>Export layered symmetric AutoCAD <code>.dxf</code> contours, watertight 3D binary <code>.stl</code> meshes, Gordon's Reloading Tool <code>.grtload</code>, QuickLOAD <code>.vol</code>/<code>.bul</code>, <code>.wildcat</code> specs, <code>.loadbench</code> recipes, and <code>.rsb</code> ballistic payloads.</p>
         </div>
       </article>
     </section>

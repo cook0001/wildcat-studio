@@ -70,7 +70,7 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
           background: 'var(--bg-secondary, #0e121a)',
           border: '1px solid var(--border-color, #1e2638)',
           borderRadius: '12px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 30px rgba(0, 240, 255, 0.1)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -93,14 +93,14 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                background: 'rgba(0, 240, 255, 0.12)',
-                border: '1px solid rgba(0, 240, 255, 0.3)',
+                background: 'rgba(79, 143, 214, 0.12)',
+                border: '1px solid rgba(79, 143, 214, 0.3)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Crosshair size={18} color="var(--cad-cyan, #00f0ff)" />
+              <Crosshair size={18} color="var(--cad-cyan, #4f8fd6)" />
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#fff' }}>
@@ -158,8 +158,8 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                   padding: '8px 12px',
                   borderRadius: '6px',
                   border: 'none',
-                  background: standard === 'card' ? 'var(--cad-cyan, #00f0ff)' : 'transparent',
-                  color: standard === 'card' ? '#0a0d13' : 'var(--text-secondary, #94a3b8)',
+                  background: standard === 'card' ? 'var(--cad-cyan, #4f8fd6)' : 'transparent',
+                  color: standard === 'card' ? '#111317' : 'var(--text-secondary, #94a3b8)',
                   fontWeight: standard === 'card' ? 700 : 500,
                   fontSize: '12px',
                   cursor: 'pointer',
@@ -180,8 +180,8 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                   padding: '8px 12px',
                   borderRadius: '6px',
                   border: 'none',
-                  background: standard === 'ruler_inch' ? 'var(--cad-cyan, #00f0ff)' : 'transparent',
-                  color: standard === 'ruler_inch' ? '#0a0d13' : 'var(--text-secondary, #94a3b8)',
+                  background: standard === 'ruler_inch' ? 'var(--cad-cyan, #4f8fd6)' : 'transparent',
+                  color: standard === 'ruler_inch' ? '#111317' : 'var(--text-secondary, #94a3b8)',
                   fontWeight: standard === 'ruler_inch' ? 700 : 500,
                   fontSize: '12px',
                   cursor: 'pointer',
@@ -202,8 +202,8 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                   padding: '8px 12px',
                   borderRadius: '6px',
                   border: 'none',
-                  background: standard === 'ruler_metric' ? 'var(--cad-cyan, #00f0ff)' : 'transparent',
-                  color: standard === 'ruler_metric' ? '#0a0d13' : 'var(--text-secondary, #94a3b8)',
+                  background: standard === 'ruler_metric' ? 'var(--cad-cyan, #4f8fd6)' : 'transparent',
+                  color: standard === 'ruler_metric' ? '#111317' : 'var(--text-secondary, #94a3b8)',
                   fontWeight: standard === 'ruler_metric' ? 700 : 500,
                   fontSize: '12px',
                   cursor: 'pointer',
@@ -224,8 +224,8 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                   padding: '8px 12px',
                   borderRadius: '6px',
                   border: 'none',
-                  background: standard === 'coin' ? 'var(--cad-cyan, #00f0ff)' : 'transparent',
-                  color: standard === 'coin' ? '#0a0d13' : 'var(--text-secondary, #94a3b8)',
+                  background: standard === 'coin' ? 'var(--cad-cyan, #4f8fd6)' : 'transparent',
+                  color: standard === 'coin' ? '#111317' : 'var(--text-secondary, #94a3b8)',
                   fontWeight: standard === 'coin' ? 700 : 500,
                   fontSize: '12px',
                   cursor: 'pointer',
@@ -241,8 +241,8 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
           {/* Interactive Calibration Visual Arena */}
           <div
             style={{
-              background: 'radial-gradient(circle at center, rgba(0, 240, 255, 0.04) 0%, rgba(10, 14, 22, 0.95) 100%)',
-              border: '1px dashed rgba(0, 240, 255, 0.3)',
+              background: 'radial-gradient(circle at center, rgba(79, 143, 214, 0.04) 0%, rgba(17, 19, 23, 0.95) 100%)',
+              border: '1px dashed rgba(79, 143, 214, 0.3)',
               borderRadius: '8px',
               minHeight: '220px',
               display: 'flex',
@@ -269,9 +269,9 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                   width: `${cardWidthPx}px`,
                   height: `${cardHeightPx}px`,
                   borderRadius: `${0.125 * ppi}px`,
-                  border: '2px solid var(--cad-cyan, #00f0ff)',
-                  boxShadow: '0 0 20px rgba(0, 240, 255, 0.25), inset 0 0 15px rgba(0, 240, 255, 0.1)',
-                  background: 'rgba(0, 240, 255, 0.05)',
+                  border: '2px solid var(--cad-cyan, #4f8fd6)',
+                  boxShadow: 'none',
+                  background: 'rgba(79, 143, 214, 0.05)',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
@@ -281,7 +281,7 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--cad-cyan, #00f0ff)', letterSpacing: '0.08em' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--cad-cyan, #4f8fd6)', letterSpacing: '0.08em' }}>
                     ISO/IEC 7810 ID-1 CARD
                   </div>
                   <div style={{ width: '28px', height: '20px', borderRadius: '3px', background: 'rgba(255, 215, 0, 0.3)', border: '1px solid #ffd700' }} />
@@ -303,11 +303,11 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                   style={{
                     width: `${oneInchPx}px`,
                     height: '40px',
-                    border: '2px solid var(--cad-cyan, #00f0ff)',
+                    border: '2px solid var(--cad-cyan, #4f8fd6)',
                     borderBottom: 'none',
-                    background: 'rgba(0, 240, 255, 0.06)',
+                    background: 'rgba(79, 143, 214, 0.06)',
                     position: 'relative',
-                    boxShadow: '0 0 15px rgba(0, 240, 255, 0.2)',
+                    boxShadow: 'none',
                   }}
                 >
                   {/* Tick Marks: 0, 1/4, 1/2, 3/4, 1 */}
@@ -330,11 +330,11 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                   style={{
                     width: `${fiftyMmPx}px`,
                     height: '40px',
-                    border: '2px solid var(--cad-cyan, #00f0ff)',
+                    border: '2px solid var(--cad-cyan, #4f8fd6)',
                     borderBottom: 'none',
-                    background: 'rgba(0, 240, 255, 0.06)',
+                    background: 'rgba(79, 143, 214, 0.06)',
                     position: 'relative',
-                    boxShadow: '0 0 15px rgba(0, 240, 255, 0.2)',
+                    boxShadow: 'none',
                   }}
                 >
                   {/* 10mm Major Ticks */}
@@ -366,9 +366,9 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                     width: `${quarterDiaPx}px`,
                     height: `${quarterDiaPx}px`,
                     borderRadius: '50%',
-                    border: '2px solid var(--cad-cyan, #00f0ff)',
-                    background: 'radial-gradient(circle, rgba(0, 240, 255, 0.15) 0%, rgba(0, 240, 255, 0.02) 70%)',
-                    boxShadow: '0 0 20px rgba(0, 240, 255, 0.3)',
+                    border: '2px solid var(--cad-cyan, #4f8fd6)',
+                    background: 'radial-gradient(circle, rgba(79, 143, 214, 0.15) 0%, rgba(79, 143, 214, 0.02) 70%)',
+                    boxShadow: 'none',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -397,18 +397,18 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Monitor size={16} color="var(--cad-cyan, #00f0ff)" />
+                <Monitor size={16} color="var(--cad-cyan, #4f8fd6)" />
                 <span style={{ fontSize: '13px', fontWeight: 600, color: '#fff' }}>Calibrated Display Density:</span>
                 <span
                   style={{
                     fontSize: '18px',
                     fontWeight: 700,
                     fontFamily: 'monospace',
-                    color: 'var(--cad-cyan, #00f0ff)',
-                    background: 'rgba(0, 240, 255, 0.1)',
+                    color: 'var(--cad-cyan, #4f8fd6)',
+                    background: 'rgba(79, 143, 214, 0.1)',
                     padding: '2px 10px',
                     borderRadius: '4px',
-                    border: '1px solid rgba(0, 240, 255, 0.3)',
+                    border: '1px solid rgba(79, 143, 214, 0.3)',
                   }}
                 >
                   {ppi.toFixed(1)} PPI
@@ -493,7 +493,7 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
               style={{
                 width: '100%',
                 cursor: 'pointer',
-                accentColor: 'var(--cad-cyan, #00f0ff)',
+                accentColor: 'var(--cad-cyan, #4f8fd6)',
               }}
             />
 
@@ -512,9 +512,9 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
                   key={preset.name}
                   onClick={() => handlePpiUpdate(preset.ppi)}
                   style={{
-                    background: Math.abs(ppi - preset.ppi) < 1 ? 'rgba(0, 240, 255, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-                    border: `1px solid ${Math.abs(ppi - preset.ppi) < 1 ? 'var(--cad-cyan, #00f0ff)' : 'var(--border-color, #1e2638)'}`,
-                    color: Math.abs(ppi - preset.ppi) < 1 ? 'var(--cad-cyan, #00f0ff)' : '#e2e8f0',
+                    background: Math.abs(ppi - preset.ppi) < 1 ? 'rgba(79, 143, 214, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                    border: `1px solid ${Math.abs(ppi - preset.ppi) < 1 ? 'var(--cad-cyan, #4f8fd6)' : 'var(--border-color, #1e2638)'}`,
+                    color: Math.abs(ppi - preset.ppi) < 1 ? 'var(--cad-cyan, #4f8fd6)' : '#e2e8f0',
                     padding: '4px 8px',
                     borderRadius: '4px',
                     fontSize: '11px',
@@ -563,8 +563,8 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
           <button
             onClick={onClose}
             style={{
-              background: 'var(--cad-cyan, #00f0ff)',
-              color: '#0a0d13',
+              background: 'var(--cad-cyan, #4f8fd6)',
+              color: '#111317',
               border: 'none',
               padding: '8px 20px',
               borderRadius: '6px',
@@ -574,7 +574,7 @@ export const ScreenCalibrationModal: React.FC<ScreenCalibrationModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              boxShadow: '0 0 15px rgba(0, 240, 255, 0.3)',
+              boxShadow: 'none',
             }}
           >
             <Check size={16} />

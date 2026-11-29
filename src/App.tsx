@@ -90,7 +90,8 @@ function AppContent() {
   const [isOneToOne, setIsOneToOne] = useState<boolean>(false);
   const [ppi, setPpi] = useState<number>(() => {
     const saved = localStorage.getItem('wildcat_screen_ppi');
-    return saved ? parseFloat(saved) : 110;
+    const parsed = saved ? parseFloat(saved) : NaN;
+    return Number.isFinite(parsed) && parsed >= 50 && parsed <= 400 ? parsed : 110;
   });
   const [isCalibrationModalOpen, setIsCalibrationModalOpen] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
@@ -275,7 +276,7 @@ function AppContent() {
   };
 
   const handleApplyWildcat = (newCartridge: CartridgeSpec) => {
-    setCartridge(newCartridge, false);
+    setCartridge(newCartridge, true);
     setIsWizardOpen(false);
   };
 
@@ -492,6 +493,7 @@ function AppContent() {
         isMetric={isMetric}
         onToggleUnits={() => setIsMetric(!isMetric)}
         isOneToOne={isOneToOne}
+        ppi={ppi}
         onToggleOneToOne={() => setIsOneToOne(!isOneToOne)}
         onExportWildcat={handleExportWildcat}
         onExportLoadBench={handleExportLoadBench}
@@ -560,16 +562,14 @@ function AppContent() {
             padding: 0,
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.background = '#162235';
+            e.currentTarget.style.background = 'var(--bg-hover)';
             e.currentTarget.style.color = '#fff';
             e.currentTarget.style.borderColor = 'var(--cad-cyan)';
-            e.currentTarget.style.boxShadow = '0 0 14px rgba(0, 210, 255, 0.5)';
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.background = 'var(--bg-secondary)';
             e.currentTarget.style.color = 'var(--cad-cyan)';
             e.currentTarget.style.borderColor = 'var(--border-color)';
-            e.currentTarget.style.boxShadow = '3px 0 10px rgba(0, 0, 0, 0.4)';
           }}
         >
           {isSidebarOpen ? (
@@ -580,7 +580,7 @@ function AppContent() {
         </button>
 
         {/* Center Viewport */}
-        <main style={{ flex: 1, height: '100%', position: 'relative', overflow: 'hidden' }}>
+        <main style={{ flex: 1, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
           {(viewMode === 'blueprint' || viewMode === 'cutaway') && (
             <BlueprintCanvas
               {...sharedBlueprintProps}
@@ -590,15 +590,15 @@ function AppContent() {
           )}
 
           {viewMode === 'split' && (
-            <div style={{ display: 'flex', width: '100%', height: '100%' }}>
-              <div style={{ flex: 1, height: '100%', borderRight: '1px solid var(--border-color)', position: 'relative' }}>
+            <div style={{ display: 'flex', width: '100%', height: '100%', minWidth: 0 }}>
+              <div style={{ flex: 1, minWidth: 0, height: '100%', borderRight: '1px solid var(--border-color)', position: 'relative', overflow: 'hidden' }}>
                 <BlueprintCanvas
                   {...sharedBlueprintProps}
                   mode="blueprint"
                   drawingMode={drawingMode}
                 />
               </div>
-              <div style={{ flex: 1, height: '100%', position: 'relative' }}>
+              <div style={{ flex: 1, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
                 <ThreeViewport
                   cartridge={cartridge}
                   rotation={canvasRotation}

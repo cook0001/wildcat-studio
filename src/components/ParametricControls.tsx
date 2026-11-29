@@ -131,17 +131,21 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
     const l3 = cartridge.case_length;
     const p1 = cartridge.base_diameter;
     const h2 = cartridge.neck_diameter_mouth;
-    const bodyLen = Math.max(0.600, Math.round((l3 - 0.380) * 1000) / 1000);
-    const shLen = angleDeg >= 35 ? 0.075 : angleDeg >= 25 ? 0.100 : 0.140;
-    const p2 = Math.round((p1 * 0.965) * 10000) / 10000;
+    const maxP2 = Math.max(h2 + 0.010, +(p1 - 0.005).toFixed(4));
+    const p2 = Math.min(maxP2, Math.max(+(p1 * 0.965).toFixed(4), +(h2 + 0.020).toFixed(4)));
+    const deltaR = Math.max(0.002, (p2 - h2) / 2);
+    const shLen = +(deltaR / Math.tan((Math.max(1, angleDeg) * Math.PI) / 180)).toFixed(4);
+    const minNeckLen = Math.min(Math.max(0.10, cartridge.bullet_diameter * 0.7), l3 * 0.25);
+    const bodyLen = +Math.max(cartridge.web_thickness + 0.12, l3 - shLen - minNeckLen).toFixed(4);
 
     onChange({
       ...cartridge,
       body_length: bodyLen,
       shoulder_length: shLen,
       shoulder_angle: angleDeg,
-      shoulder_start_diameter: Math.max(p2, h2 + 0.020),
+      shoulder_start_diameter: p2,
       neck_diameter_base: h2,
+      datum_diameter: undefined,
     });
   };
 
@@ -195,6 +199,10 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
         updated.shoulder_angle = 0.0;
       }
     } else if (key === 'shoulder_start_diameter' || key === 'neck_diameter_base' || key === 'neck_diameter_mouth') {
+      if (key === 'neck_diameter_mouth') {
+        const taper = Math.max(0, (cartridge.neck_diameter_base || cartridge.neck_diameter_mouth) - cartridge.neck_diameter_mouth);
+        updated.neck_diameter_base = +((value as number) + taper).toFixed(4);
+      }
       if (updated.shoulder_angle > 0.5) {
         const neckBase = updated.neck_diameter_base || updated.neck_diameter_mouth;
         const dr = (updated.shoulder_start_diameter - neckBase) / 2.0;
@@ -351,7 +359,7 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
                 fontFamily: 'var(--font-mono)',
                 padding: '2px 6px',
                 borderRadius: '4px',
-                background: cartridge.standard === 'Wildcat' ? 'rgba(240, 136, 62, 0.2)' : 'rgba(0, 210, 255, 0.2)',
+                background: cartridge.standard === 'Wildcat' ? 'rgba(240, 136, 62, 0.2)' : 'rgba(79, 143, 214, 0.2)',
                 color: cartridge.standard === 'Wildcat' ? 'var(--cad-copper)' : 'var(--cad-cyan)',
                 fontWeight: 700
               }}>
@@ -594,9 +602,9 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
                         fontWeight: 700,
                         padding: '2px 6px',
                         borderRadius: '4px',
-                        background: 'rgba(0, 210, 255, 0.15)',
+                        background: 'rgba(79, 143, 214, 0.15)',
                         color: 'var(--cad-cyan)',
-                        border: '1px solid rgba(0, 210, 255, 0.3)'
+                        border: '1px solid rgba(79, 143, 214, 0.3)'
                       }}>
                         <ShieldOff size={11} /> STRAIGHT-WALL (NO SHOULDER)
                       </span>
@@ -623,7 +631,7 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
                     onClick={() => setShowShoulderMenu(!showShoulderMenu)}
                     style={{
                       background: showShoulderMenu ? 'var(--cad-cyan)' : 'transparent',
-                      color: showShoulderMenu ? '#0a0d13' : 'var(--cad-cyan)',
+                      color: showShoulderMenu ? '#111317' : 'var(--cad-cyan)',
                       border: '1px solid var(--cad-cyan)',
                       borderRadius: '4px',
                       padding: '3px 8px',
@@ -735,7 +743,7 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
                             style={{
                               ...shoulderOptionBtnStyle,
                               borderColor: 'var(--cad-cyan)',
-                              background: 'rgba(0, 210, 255, 0.08)'
+                              background: 'rgba(79, 143, 214, 0.08)'
                             }}
                           >
                             <div style={{ fontWeight: 700, color: 'var(--cad-cyan)', fontSize: '11px' }}>
@@ -912,11 +920,42 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
                         onClick={() => {
                           const wallT = cartridge.neck_wall_thickness || 0.015;
                           const newMouth = +(cal + 2 * wallT).toFixed(4);
+                          const taper = Math.max(
+                            0,
+                            (cartridge.neck_diameter_base || cartridge.neck_diameter_mouth) - cartridge.neck_diameter_mouth
+                          );
+                          const newNeckBase = +(newMouth + taper).toFixed(4);
+                          const straightWall = isStraightWall(cartridge);
+                          const newShoulderStart = straightWall
+                            ? Math.max(cartridge.shoulder_start_diameter, newMouth)
+                            : Math.max(cartridge.shoulder_start_diameter, newNeckBase + 0.020);
+                          const dr = Math.max(0, (newShoulderStart - newNeckBase) / 2);
+                          const newShLen =
+                            !straightWall && cartridge.shoulder_angle > 0.5 && dr > 0.001
+                              ? +(dr / Math.tan((cartridge.shoulder_angle * Math.PI) / 180)).toFixed(4)
+                              : straightWall
+                              ? 0
+                              : cartridge.shoulder_length;
+                          const minNeck = straightWall ? 0 : Math.min(Math.max(0.10, cal * 0.7), cartridge.case_length * 0.25);
+                          const newBodyLen = straightWall
+                            ? cartridge.body_length
+                            : +Math.min(
+                                cartridge.body_length,
+                                Math.max(cartridge.web_thickness + 0.15, cartridge.case_length - newShLen - minNeck)
+                              ).toFixed(4);
                           onChange({
                             ...cartridge,
                             bullet_diameter: cal,
                             neck_diameter_mouth: newMouth,
-                            neck_diameter_base: newMouth,
+                            neck_diameter_base: newNeckBase,
+                            shoulder_start_diameter: newShoulderStart,
+                            shoulder_length: newShLen,
+                            body_length: newBodyLen,
+                            bullet_profile: undefined,
+                            bore_diameter: undefined,
+                            groove_diameter: undefined,
+                            freebore_length: undefined,
+                            chamber_overrides: undefined,
                           });
                         }}
                         style={{
@@ -960,7 +999,7 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
                       style={{
                         width: '100%',
                         background: 'rgba(0, 0, 0, 0.4)',
-                        border: `1px solid ${activeBullet ? 'rgba(0, 210, 255, 0.5)' : 'rgba(0, 210, 255, 0.3)'}`,
+                        border: `1px solid ${activeBullet ? 'rgba(79, 143, 214, 0.5)' : 'rgba(79, 143, 214, 0.3)'}`,
                         color: '#fff',
                         fontSize: '10px',
                         padding: '4px 6px',
@@ -989,8 +1028,8 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
                     {activeBullet && (
                       <div style={{
                         marginTop: '6px',
-                        background: 'rgba(0, 210, 255, 0.08)',
-                        border: '1px solid rgba(0, 210, 255, 0.25)',
+                        background: 'rgba(79, 143, 214, 0.08)',
+                        border: '1px solid rgba(79, 143, 214, 0.25)',
                         borderRadius: '4px',
                         padding: '5px 7px',
                         display: 'flex',
@@ -1001,7 +1040,7 @@ export const ParametricControls: React.FC<ParametricControlsProps> = ({
                           <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#fff' }}>
                             {activeBullet.name}
                           </span>
-                          <span style={{ fontSize: '7.5px', color: 'var(--cad-cyan)', background: 'rgba(0, 210, 255, 0.2)', padding: '1px 4px', borderRadius: '3px', fontWeight: 700 }}>
+                          <span style={{ fontSize: '7.5px', color: 'var(--cad-cyan)', background: 'rgba(79, 143, 214, 0.2)', padding: '1px 4px', borderRadius: '3px', fontWeight: 700 }}>
                             {activeBullet.manufacturer}
                           </span>
                         </div>
@@ -1409,6 +1448,8 @@ const SliderField: React.FC<SliderFieldProps> = ({
 }) => {
   const [draft, setDraft] = useState<string | null>(null);
   const isModified = defaultValue !== undefined && Math.abs(value - defaultValue) > (unit === '°' ? 0.05 : 0.0005);
+  const effectiveMin = Math.min(min, value);
+  const effectiveMax = Math.max(max, value);
 
   return (
     <div style={{ marginBottom: '10px' }}>
@@ -1429,8 +1470,8 @@ const SliderField: React.FC<SliderFieldProps> = ({
               }}
               title={`Undo change to ${label} (revert to ${defaultValue}${unit})`}
               style={{
-                background: 'rgba(0, 210, 255, 0.12)',
-                border: '1px solid rgba(0, 210, 255, 0.4)',
+                background: 'rgba(79, 143, 214, 0.12)',
+                border: '1px solid rgba(79, 143, 214, 0.4)',
                 color: 'var(--cad-cyan)',
                 borderRadius: '3px',
                 padding: '2px 5px',
@@ -1451,12 +1492,13 @@ const SliderField: React.FC<SliderFieldProps> = ({
             type="number"
             value={draft !== null ? draft : value}
             step={step}
+            min={effectiveMin}
             onFocus={() => setDraft(String(value))}
             onChange={(e) => {
               const raw = e.target.value;
               setDraft(raw);
               const parsed = parseFloat(raw);
-              if (Number.isFinite(parsed)) {
+              if (Number.isFinite(parsed) && (min < 0 || parsed >= 0)) {
                 onChange(parsed);
               }
             }}
@@ -1468,8 +1510,8 @@ const SliderField: React.FC<SliderFieldProps> = ({
       </div>
       <input
         type="range"
-        min={min}
-        max={max}
+        min={effectiveMin}
+        max={effectiveMax}
         step={step}
         value={value}
         onChange={(e) => {

@@ -2,55 +2,106 @@ import { BulletMaterial, BulletOgiveType, BulletProfile, CartridgeSpec } from '.
 import { BULLET_OPTIONS } from '../data/bullets';
 
 function inferProfileFromFactoryCatalog(spec: CartridgeSpec): Partial<BulletProfile> {
-  const match = BULLET_OPTIONS.find(
-    (b) =>
-      Math.abs(b.caliber_inches - spec.bullet_diameter) < 0.003 &&
-      Math.abs(b.weight_grains - spec.bullet_weight_grains) <= 1 &&
-      Math.abs(b.length_inches - spec.bullet_length) <= 0.025
-  );
+  let match: (typeof BULLET_OPTIONS)[number] | undefined;
+  let bestScore = Infinity;
+  for (const b of BULLET_OPTIONS) {
+    const dCal = Math.abs(b.caliber_inches - spec.bullet_diameter);
+    const dWt = Math.abs(b.weight_grains - spec.bullet_weight_grains);
+    const dLen = Math.abs(b.length_inches - spec.bullet_length);
+    if (dCal >= 0.003 || dWt > 1 || dLen > (dWt === 0 ? 0.055 : 0.025)) continue;
+    const score = dWt * 10 + dLen * 100 + dCal * 1000;
+    if (score < bestScore) {
+      bestScore = score;
+      match = b;
+    }
+  }
   if (!match) return {};
 
   const cat = match.category;
   const name = match.name.toLowerCase();
+  const notes = (match.profile_notes || '').toLowerCase();
+  const hasExplicitBT =
+    /\b(bt|bthp|hpbt|fmjbt|sbt)\b|boat[\s-]*tail/.test(name) ||
+    /\bboat[\s-]*tail\b/.test(notes);
+  const isELR = cat.includes('ELD / Hybrid');
   const isFlatBase =
-    name.includes('flat base') ||
-    name.includes('rn') ||
-    name.includes('round nose') ||
-    name.includes('flat nose') ||
-    name.includes('xtp') ||
-    name.includes('jhp') ||
-    name.includes('fmj') ||
-    name.includes('solid') ||
-    cat.includes('Handgun') ||
-    cat.includes('Lever-Action') ||
-    cat.includes('Dangerous Game');
+    !hasExplicitBT &&
+    !isELR &&
+    (/\b(flat[\s-]*base|fb)\b/.test(name) ||
+      /\bflat[\s-]*base\b/.test(notes) ||
+      /\b(rn|fmjrn|fn|fp|xtp|jhp|gdhp|fmj)\b/.test(name) ||
+      name.includes('round nose') ||
+      name.includes('flat nose') ||
+      name.includes('flat point') ||
+      name.includes('hard cast') ||
+      cat.includes('Handgun') ||
+      cat.includes('Lever-Action') ||
+      cat.includes('Dangerous Game') ||
+      (name.includes('solid') && !cat.includes('Match')));
 
   let material: BulletMaterial = 'lead_core';
   let plasticTip = 0;
-  if (cat.includes('Monolithic')) {
+  if (
+    notes.includes('solid brass') ||
+    notes.includes('solid bronze') ||
+    notes.includes('monolithic brass') ||
+    notes.includes('brass solid') ||
+    notes.includes('homogeneous brass')
+  ) {
+    material = 'solid_brass';
+  } else if (cat.includes('Monolithic') || notes.includes('monolithic copper')) {
     material = 'monolithic_copper';
-    if (name.includes('ttsx') || name.includes('lrx') || name.includes('tipped')) {
+    if (
+      name.includes('ttsx') ||
+      name.includes('lrx') ||
+      /\btipped\b/.test(name) ||
+      notes.includes('polymer tip') ||
+      /\btipped\b/.test(notes)
+    ) {
       plasticTip = Math.min(0.18, spec.bullet_length * 0.11);
     }
-  } else if (name.includes('eld') || name.includes('v-max') || name.includes('tmk') || name.includes('sst') || name.includes('ballistic tip') || name.includes('accubond') || name.includes('a-max') || name.includes('blitzking') || name.includes('ftx')) {
+  } else if (
+    name.includes('eld') ||
+    name.includes('v-max') ||
+    name.includes('tmk') ||
+    name.includes('sst') ||
+    name.includes('ballistic tip') ||
+    name.includes('accubond') ||
+    name.includes('a-max') ||
+    name.includes('blitzking') ||
+    name.includes('ftx') ||
+    name.includes('sub-x') ||
+    /\btipped\b/.test(name)
+  ) {
     material = 'polymer_tip';
     plasticTip = Math.min(0.22, spec.bullet_length * 0.12);
   }
 
+  const isJHP = /\b(jhp|xtp|gdhp|hst|xpb|hp)\b/.test(name) && !/\b(hpbt|bthp)\b/.test(name);
+  const isOTM = /\b(hpbt|bthp|otm|smk|scenar)\b/.test(name) || cat.includes('Match / Target BTHP');
+
   let ogiveType: BulletOgiveType = 'tangent';
   let crh = 8.0;
-  if (cat.includes('ELD / Hybrid') || name.includes('hybrid')) {
+  if (isELR || name.includes('hybrid') || name.includes('a-tip')) {
     ogiveType = 'hybrid';
     crh = 11.0;
   } else if (name.includes('vld') || name.includes('eld')) {
     ogiveType = 'secant';
     crh = 12.0;
-  } else if (cat.includes('Handgun') || name.includes('rn') || name.includes('round nose')) {
-    ogiveType = 'round_nose';
-    crh = 2.5;
-  } else if (cat.includes('Lever-Action') || name.includes('flat nose')) {
+  } else if (
+    cat.includes('Lever-Action') ||
+    /\b(fn|fp)\b/.test(name) ||
+    name.includes('flat nose') ||
+    name.includes('flat point')
+  ) {
     ogiveType = 'flat_nose';
     crh = 3.0;
+  } else if (isJHP) {
+    ogiveType = 'flat_nose';
+    crh = 3.2;
+  } else if (cat.includes('Handgun') || /\b(rn|fmjrn)\b/.test(name) || name.includes('round nose')) {
+    ogiveType = 'round_nose';
+    crh = 2.5;
   } else if (cat.includes('Match')) {
     ogiveType = 'tangent';
     crh = 9.0;
@@ -62,6 +113,26 @@ function inferProfileFromFactoryCatalog(spec: CartridgeSpec): Partial<BulletProf
     ? spec.bullet_diameter
     : Math.max(spec.bullet_diameter * 0.72, spec.bullet_diameter - 2 * btLen * Math.tan((8 * Math.PI) / 180));
 
+  const hollowPointDia = isJHP
+    ? +(spec.bullet_diameter * 0.42).toFixed(4)
+    : isOTM
+    ? +(spec.bullet_diameter * 0.12).toFixed(4)
+    : 0;
+  const hollowPointDepth = isJHP
+    ? +(spec.bullet_length * 0.24).toFixed(4)
+    : isOTM
+    ? +(spec.bullet_length * 0.10).toFixed(4)
+    : 0;
+
+  const hasCannelure =
+    /\b(fmj|fmjbt|m193|m80|m855|m33|interlock|ftx|xtp|partition|core-lokt|sp)\b/.test(name) ||
+    cat.includes('Lever-Action') ||
+    cat.includes('Soft Point');
+  const drivingBandCount =
+    material === 'monolithic_copper' || (material === 'solid_brass' && !isELR)
+      ? 3
+      : 0;
+
   return {
     base_type: isFlatBase ? 'flat_base' : 'boat_tail',
     boat_tail_length_in: +btLen.toFixed(4),
@@ -69,14 +140,22 @@ function inferProfileFromFactoryCatalog(spec: CartridgeSpec): Partial<BulletProf
     ogive_type: ogiveType,
     ogive_radius_calibers: crh,
     meplat_diameter_in: +(
-      material === 'polymer_tip'
+      material === 'polymer_tip' || name.includes('a-tip')
         ? spec.bullet_diameter * 0.08
-        : ogiveType === 'round_nose' || ogiveType === 'flat_nose'
-        ? spec.bullet_diameter * 0.50
-        : spec.bullet_diameter * 0.20
+        : isJHP
+        ? spec.bullet_diameter * 0.54
+        : ogiveType === 'flat_nose'
+        ? spec.bullet_diameter * 0.48
+        : ogiveType === 'round_nose'
+        ? spec.bullet_diameter * 0.06
+        : spec.bullet_diameter * 0.18
     ).toFixed(4),
     material,
     plastic_tip_length_in: +plasticTip.toFixed(4),
+    hollow_point_dia_in: hollowPointDia > 0 ? hollowPointDia : undefined,
+    hollow_point_depth_in: hollowPointDepth > 0 ? hollowPointDepth : undefined,
+    cannelure_pos_in: hasCannelure ? +(effectiveSeatingDepth(spec)).toFixed(4) : undefined,
+    driving_band_count: drivingBandCount > 0 ? drivingBandCount : undefined,
   };
 }
 
@@ -89,7 +168,20 @@ export function resolveBulletProfile(spec: CartridgeSpec): BulletProfile {
   const catalog = inferProfileFromFactoryCatalog(spec);
   const ov = spec.bullet_profile || {};
 
-  const baseType = ov.base_type ?? catalog.base_type ?? (isShortOrPistol ? 'flat_base' : 'boat_tail');
+  const isHeeled =
+    ov.is_heeled ??
+    (spec.rim_type === 'rimfire' &&
+      spec.bullet_diameter > spec.neck_diameter_mouth - 2 * spec.neck_wall_thickness + 0.002);
+  const heelDia = isHeeled
+    ? +(
+        ov.heel_diameter_in ??
+        Math.max(d * 0.72, spec.neck_diameter_mouth - 2 * spec.neck_wall_thickness - 0.001)
+      ).toFixed(4)
+    : undefined;
+
+  const baseType = isHeeled
+    ? 'flat_base'
+    : ov.base_type ?? catalog.base_type ?? (isShortOrPistol ? 'flat_base' : 'boat_tail');
   const rawBtLen =
     baseType === 'flat_base'
       ? 0
@@ -130,18 +222,23 @@ export function resolveBulletProfile(spec: CartridgeSpec): BulletProfile {
 
   const defaultMeplat =
     ogiveType === 'flat_nose'
-      ? d * 0.55
+      ? d * 0.48
       : ogiveType === 'round_nose'
-      ? d * 0.30
+      ? d * 0.06
       : material === 'polymer_tip'
       ? d * 0.08
-      : d * 0.22;
+      : ogiveType === 'spitzer'
+      ? d * 0.12
+      : d * 0.20;
   const meplatDia = Math.min(d * 0.85, Math.max(0.010, ov.meplat_diameter_in ?? catalog.meplat_diameter_in ?? defaultMeplat));
 
   // Nose length derived from CRH when tangent, clamped cleanly so bearing surface remains positive.
   const dr = Math.max(0.005, (d - meplatDia) / 2);
   const R = crh * d;
-  const tangentNose = Math.sqrt(Math.max(0, 2 * R * dr - dr * dr));
+  const tangentNose =
+    ogiveType === 'round_nose'
+      ? Math.min(len * 0.50, d * 0.72)
+      : Math.sqrt(Math.max(0, 2 * R * dr - dr * dr));
   const maxNose = Math.max(0.05, (len - btLen) * 0.72);
   const defaultNoseLen = Math.min(maxNose, Math.max((len - btLen) * 0.35, tangentNose * (ogiveType === 'secant' ? 0.90 : 1.0)));
 
@@ -149,6 +246,17 @@ export function resolveBulletProfile(spec: CartridgeSpec): BulletProfile {
     ov.bearing_surface_length_in !== undefined
       ? Math.max(0.02, Math.min(len - btLen - 0.04, ov.bearing_surface_length_in))
       : Math.max(0.04, len - btLen - defaultNoseLen);
+
+  const hollowPointDia = ov.hollow_point_dia_in ?? catalog.hollow_point_dia_in;
+  const hollowPointDepth = ov.hollow_point_depth_in ?? catalog.hollow_point_depth_in;
+  const cannelurePos =
+    ov.cannelure_pos_in ??
+    catalog.cannelure_pos_in ??
+    (spec.rim_type === 'rimmed' && !isHeeled ? +(effectiveSeatingDepth(spec)).toFixed(4) : undefined);
+  const drivingBandCount =
+    ov.driving_band_count ??
+    catalog.driving_band_count ??
+    (material === 'monolithic_copper' || material === 'solid_brass' ? 3 : undefined);
 
   return {
     base_type: baseType,
@@ -160,17 +268,29 @@ export function resolveBulletProfile(spec: CartridgeSpec): BulletProfile {
     bearing_surface_length_in: Math.round(bearingSurface * 10000) / 10000,
     material,
     plastic_tip_length_in: Math.round(plasticTipLen * 10000) / 10000,
+    is_heeled: isHeeled || undefined,
+    heel_diameter_in: heelDia,
+    hollow_point_dia_in: hollowPointDia,
+    hollow_point_depth_in: hollowPointDepth,
+    cannelure_pos_in: cannelurePos,
+    driving_band_count: drivingBandCount,
   };
 }
 
 /**
  * Returns the bullet's exact outer radius at axial coordinate xFromBase in [0, bullet_length].
+ * Set includeMicroFeatures=true for high-detail 2D/3D rendering of crimp cannelures and monolithic driving bands.
  */
-export function getBulletRadiusAt(spec: CartridgeSpec, xFromBase: number, profile?: BulletProfile): number {
+export function getBulletRadiusAt(
+  spec: CartridgeSpec,
+  xFromBase: number,
+  profile?: BulletProfile,
+  includeMicroFeatures = false
+): number {
   const p = profile ?? resolveBulletProfile(spec);
   const len = Math.max(0.05, spec.bullet_length);
   const rFull = spec.bullet_diameter / 2;
-  const rBtBase = p.boat_tail_base_dia_in / 2;
+  const rBtBase = p.is_heeled && p.heel_diameter_in ? p.heel_diameter_in / 2 : p.boat_tail_base_dia_in / 2;
   const rMeplat = p.meplat_diameter_in / 2;
   const btLen = p.boat_tail_length_in;
   const bearingEnd = Math.min(len - 0.01, btLen + (p.bearing_surface_length_in ?? len * 0.35));
@@ -178,14 +298,49 @@ export function getBulletRadiusAt(spec: CartridgeSpec, xFromBase: number, profil
   if (xFromBase <= 0) return rBtBase;
   if (xFromBase >= len) return rMeplat;
 
+  // 0. Heeled rimfire bullet step: seated portion inside case wall is reduced to heel diameter
+  if (p.is_heeled && p.heel_diameter_in) {
+    const seatDepth = effectiveSeatingDepth(spec);
+    const rHeel = p.heel_diameter_in / 2;
+    if (xFromBase < seatDepth - 0.004) {
+      return rHeel;
+    }
+    if (xFromBase < seatDepth) {
+      const t = (xFromBase - (seatDepth - 0.004)) / 0.004;
+      return rHeel + (rFull - rHeel) * t;
+    }
+  }
+
   // 1. Boat-tail frustum
   if (btLen > 0.0005 && xFromBase <= btLen) {
     const t = xFromBase / btLen;
     return rBtBase + (rFull - rBtBase) * t;
   }
 
-  // 2. Cylindrical bearing surface
+  // 2. Cylindrical bearing surface (with optional driving-band or crimp cannelure reliefs)
   if (xFromBase <= bearingEnd) {
+    if (includeMicroFeatures) {
+      const bearingLen = bearingEnd - btLen;
+      if (p.driving_band_count && p.driving_band_count > 0 && bearingLen > 0.12) {
+        const count = p.driving_band_count;
+        const grooveHalfW = Math.min(0.018, (bearingLen / (count + 1)) * 0.18);
+        const grooveDepth = Math.min(0.005, rFull * 0.045);
+        for (let i = 1; i <= count; i++) {
+          const center = btLen + (i / (count + 1)) * bearingLen;
+          const dist = Math.abs(xFromBase - center);
+          if (dist < grooveHalfW) {
+            return rFull - grooveDepth * (1 - (dist / grooveHalfW) * (dist / grooveHalfW));
+          }
+        }
+      } else if (p.cannelure_pos_in && p.cannelure_pos_in > btLen + 0.02 && p.cannelure_pos_in < bearingEnd - 0.02) {
+        const dist = Math.abs(xFromBase - p.cannelure_pos_in);
+        const halfW = Math.min(0.014, spec.bullet_diameter * 0.045);
+        if (dist < halfW) {
+          const depth = Math.min(0.0038, rFull * 0.032);
+          return rFull - depth * (1 - dist / halfW);
+        }
+      }
+    }
     return rFull;
   }
 
@@ -195,9 +350,15 @@ export function getBulletRadiusAt(spec: CartridgeSpec, xFromBase: number, profil
   const dr = Math.max(0.001, rFull - rMeplat);
 
   if (p.ogive_type === 'flat_nose') {
-    // Truncated conical/ogive flat nose
+    // Smooth tangential shoulder tapering to flat meplat (or JHP mouth)
     const t = xRel / noseLen;
-    return rFull - dr * Math.pow(t, 1.35);
+    return rFull - dr * Math.pow(t, 1.55);
+  }
+
+  if (p.ogive_type === 'round_nose') {
+    // Smooth elliptical / hemispherical dome from full bearing radius down to apex
+    const t = xRel / noseLen;
+    return Math.max(rMeplat, rFull * Math.sqrt(Math.max(0, 1 - t * t)));
   }
 
   // Circular-arc ogive passing exactly through (0, rFull) and (noseLen, rMeplat).
@@ -205,18 +366,15 @@ export function getBulletRadiusAt(spec: CartridgeSpec, xFromBase: number, profil
   const rMin = (noseLen * noseLen + dr * dr) / (2 * dr);
   const requestedR = p.ogive_radius_calibers * spec.bullet_diameter;
 
-  if (p.ogive_type === 'round_nose') {
-    const t = xRel / noseLen;
-    return rMeplat + dr * Math.sqrt(Math.max(0, 1 - t * t));
-  }
-
   // For tangent ogive use R = rMin (exact horizontal tangent at xRel=0);
-  // for secant / hybrid use a larger radius shifted along x so slope at nose start is steeper.
+  // for secant / hybrid / spitzer use a larger radius shifted along x so slope at nose start is steeper.
   const R =
     p.ogive_type === 'tangent'
       ? rMin
       : p.ogive_type === 'hybrid'
       ? Math.max(rMin, (rMin + Math.max(rMin, requestedR)) * 0.5)
+      : p.ogive_type === 'spitzer'
+      ? Math.max(rMin, requestedR * 1.15)
       : Math.max(rMin, requestedR);
 
   // Solve circle center (xc, yc) passing through (0, rFull) and (noseLen, rMeplat) with radius R.

@@ -1,4 +1,4 @@
-name: Quality Control (QC)
+name: CI
 
 on:
   push:
@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  frontend-qc:
-    name: Frontend TypeScript & Vite QC
+  frontend:
+    name: Frontend Typecheck, Tests & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -27,20 +27,41 @@ jobs:
           node-version: 22
           cache: 'npm'
 
+      - name: Verify Version Synchronization
+        run: |
+          PKG_VER=$(node -p "require('./package.json').version")
+          TAURI_VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          CARGO_VER=$(grep -E '^version\s*=' src-tauri/Cargo.toml | head -1 | tr -d ' "' | cut -d= -f2)
+          if [ "$PKG_VER" != "$TAURI_VER" ] || [ "$PKG_VER" != "$CARGO_VER" ]; then
+            echo "::error::Version mismatch: package.json=$PKG_VER tauri.conf.json=$TAURI_VER Cargo.toml=$CARGO_VER"
+            exit 1
+          fi
+
       - name: Install dependencies
         run: npm ci
 
-      - name: TypeScript Typecheck Verification
+      - name: TypeScript Typecheck
         run: npm run typecheck
 
-      - name: Engine & Golden-Fixture Unit Tests
+      - name: Calculation Engine & Preset Unit Tests
         run: npm test
 
-      - name: Production Bundle & Build Verification
+      - name: Production Bundle Build
         run: npm run build
 
-  rust-qc:
-    name: Rust Backend & Algorithmic QC
+      - name: Check CSS Vendor Prefix Ordering
+        run: |
+          MISSING=0
+          while IFS= read -r file; do
+            if awk '/^[[:space:]]*backdrop-filter:/ && prev !~ /-webkit-backdrop-filter:/ { found=1 } /^[[:space:]]*backdropFilter:/ && prev !~ /WebkitBackdropFilter:/ { found=1 } { prev=$0 } END { exit !found }' "$file"; then
+              echo "::error::Missing preceding Webkit backdrop-filter prefix in $file"
+              MISSING=$((MISSING + 1))
+            fi
+          done < <(find src -type f \( -name "*.css" -o -name "*.tsx" -o -name "*.ts" \))
+          [ "$MISSING" -eq 0 ]
+
+  rust:
+    name: Rust Check, Clippy & Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -69,8 +90,8 @@ jobs:
       - name: Cargo Check
         run: cargo check --manifest-path src-tauri/Cargo.toml
 
-      - name: Cargo Clippy Linter
+      - name: Cargo Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
-      - name: Volumetric & Parser Unit Tests
+      - name: Cargo Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --verbose

@@ -197,7 +197,8 @@ export const VolumetricHUD: React.FC<VolumetricHUDProps> = ({
               {volumetrics.brass_case_weight_grains} <span style={{ fontSize: '11px' }}>gr</span>
             </div>
             <div style={{ fontSize: '10px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
-              {volumetrics.brass_case_weight_grams} g • Seat {cartridge.seating_depth.toFixed(3)}"
+              {volumetrics.brass_case_weight_grams} g • Seat{' '}
+              {isMetric ? `${(cartridge.seating_depth * 25.4).toFixed(2)} mm` : `${cartridge.seating_depth.toFixed(3)}"`}
             </div>
           </div>
         </div>
@@ -263,7 +264,10 @@ export const VolumetricHUD: React.FC<VolumetricHUDProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  {BARREL_LENGTH_OPTIONS.map((len) => (
+                  {(BARREL_LENGTH_OPTIONS.includes(barrelLenIn)
+                    ? BARREL_LENGTH_OPTIONS
+                    : [...BARREL_LENGTH_OPTIONS, barrelLenIn].sort((a, b) => a - b)
+                  ).map((len) => (
                     <option key={len} value={len}>
                       {isMetric ? `${Math.round(len * 25.4)}mm` : `${len}"`}
                     </option>

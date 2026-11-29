@@ -2,81 +2,67 @@
 
 ## Supported Versions
 
-Wildcat Studio is actively maintained. Security updates, cryptographic patches, and critical hotfixes are provided for the following versions:
+Security updates and critical bug fixes are provided for the current release line:
 
 | Version | Supported | Notes |
 | :--- | :--- | :--- |
-| **1.1.x** | Yes | Current release |
-| **< 1.1.0** | No | Superseded releases (unsupported) |
-
----
+| 1.2.x | Yes | Current release line |
+| < 1.2.0 | No | Superseded releases |
 
 ## Reporting a Vulnerability
 
-We take the security and mathematical integrity of Wildcat Studio seriously. If you discover a potential security vulnerability, memory corruption bug, or algorithmic integrity issue, please disclose it responsibly.
+Do not open a public issue or pull request for security vulnerabilities. Report issues privately through GitHub Private Vulnerability Reporting under the repository **Security** tab (**Report a vulnerability**).
 
-### How to Report
+Include:
 
-1. **GitHub Private Vulnerability Reporting (Preferred)**:
-   - Navigate to the **Security** tab of the repository.
-   - Click **Report a vulnerability** to open a confidential advisory draft.
-   - This ensures the issue is reviewed in private before public disclosure.
+- Vulnerability type (e.g., command execution, path traversal during export, parsing error, integrity bypass)
+- Affected platform(s) (macOS, Windows, Linux)
+- Minimal reproduction steps
+- Expected vs. actual behavior
 
-2. **Responsible Disclosure Guidelines**:
-   - **Do NOT** open a public issue or discussion thread disclosing the vulnerability details.
-   - Provide a detailed description including:
-     - The type of vulnerability (e.g., buffer overflow, file path traversal during export, binary corruption).
-     - The affected platform(s) (macOS Universal, Windows x64, Linux amd64).
-     - Step-by-step reproduction instructions or a minimal Proof of Concept (PoC).
-     - Expected vs actual behavior.
+Initial acknowledgment is targeted within 48 hours and triage within 5 business days.
 
-### Response & Remediation Timelines
+## Security Architecture
 
-- **Initial Acknowledgment**: Within **48 hours** of report receipt.
-- **Triage & Impact Assessment**: Within **5 business days**.
-- **Remediation & Patch Release**: A hotfix release will be built via the hardened CI pipeline, accompanied by updated `SHA256SUMS.txt` cryptographic signatures and a coordinated security advisory.
+Wildcat Studio runs offline with no analytics or cloud accounts. Network access is restricted to opt-in update checks against GitHub Releases (`latest.json`), with installer payloads verified against the bundled Minisign public key (`BF8689070953E02C`).
 
----
+Release binaries are compiled in GitHub Actions with `opt-level = 3`, `lto = true`, and symbol stripping. macOS release builds enable Hardened Runtime and support Apple Developer ID code signing and notarization. Linux releases publish GPG-signed `.rpm` headers, detached `.asc` signatures for Linux installers and `SHA256SUMS.txt`, and the armored signing key (`wildcat-studio-signing-key.asc`).
 
-## Scope & Security Architecture
+## Cryptographic Verification
 
-Wildcat Studio operates strictly as an offline, zero-telemetry desktop application. The following areas are strictly monitored:
+Download `SHA256SUMS.txt` (and on Linux, `SHA256SUMS.txt.asc` and `wildcat-studio-signing-key.asc`) from the [GitHub Releases](https://github.com/cook0001/wildcat-studio/releases) page.
 
-- **Mathematical & Telemetry Accuracy**: Consistency of the 1,000-slice Simpson composite volumetrics solver, chamber reamer tolerance calculations, and live clearance callouts.
-- **Export Sanitization**: Escaping and safe generation of printable HTML/Typst templates, AutoCAD DXF vectors, QuickLOAD VOL, and binary STL meshes.
-- **Binary Integrity**: Native Mach-O, PE, and ELF binaries built in GitHub Actions with `opt-level = 3`, `lto = true`, and symbol stripping. macOS releases support Developer ID code signing with Hardened Runtime and Apple notarization.
-- **Data Privacy**: All custom cartridge records and screen calibration DPI data reside in local client storage without external telemetry.
+### macOS
 
----
-
-## Cryptographic Binary Verification
-
-To verify that a downloaded installer package matches the release build, compare its SHA-256 hash against the `SHA256SUMS.txt` asset on the [Releases](https://github.com/cook0001/wildcat-studio/releases) page.
-
-### Verification Commands:
-
-#### macOS / Linux
 ```bash
-# Verify checksums file directly
 shasum -a 256 -c SHA256SUMS.txt
-
-# Or check an individual package
-shasum -a 256 Wildcat.Studio_1.1.1_universal.dmg
-
-# Verify macOS Developer ID signature and notarization ticket
 codesign --verify --deep --strict "/Applications/Wildcat Studio.app"
 spctl --assess --type execute --verbose "/Applications/Wildcat Studio.app"
 ```
 
-#### Windows (PowerShell)
-```powershell
-# Check hash
-Get-FileHash -Algorithm SHA256 .\Wildcat.Studio_1.1.1_x64-setup.exe
+### Linux (GPG + SHA-256 + RPM)
 
-# Or using certutil
-certutil -hashfile .\Wildcat.Studio_1.1.1_x64-setup.exe SHA256
+```bash
+# Import the release signing key
+gpg --import wildcat-studio-signing-key.asc
+
+# Verify the signed checksum manifest and package digest
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+sha256sum -c --ignore-missing SHA256SUMS.txt
+
+# Verify a detached package signature (.AppImage, .deb, or .rpm)
+gpg --verify Wildcat.Studio_1.2.0_amd64.AppImage.asc
+
+# Verify a signed RPM package header
+rpm --import wildcat-studio-signing-key.asc
+rpm --checksig Wildcat.Studio-1.2.0-1.x86_64.rpm
 ```
 
----
+### Windows (PowerShell)
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\Wildcat.Studio_1.2.0_x64-setup.exe
+certutil -hashfile .\Wildcat.Studio_1.2.0_x64-setup.exe SHA256
+```
 
 Released under the [MIT License](LICENSE). Copyright (c) 2026 Daniel Cook / Wildcat Studio.

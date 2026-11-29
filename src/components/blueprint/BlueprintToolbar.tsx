@@ -120,7 +120,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
           onClick={toggleToolbarCollapse}
           title="Expand CAD Drafting Tools & Layers"
           style={{
-            background: 'rgba(15, 20, 31, 0.92)',
+            background: 'rgba(22, 25, 31, 0.92)',
             WebkitBackdropFilter: 'blur(10px)',
             backdropFilter: 'blur(10px)',
             border: '1px solid var(--border-color)',
@@ -142,7 +142,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.borderColor = 'var(--border-color)';
-            e.currentTarget.style.background = 'rgba(15, 20, 31, 0.92)';
+            e.currentTarget.style.background = 'rgba(22, 25, 31, 0.92)';
           }}
         >
           <Sliders size={13} />
@@ -171,7 +171,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
         display: 'flex',
         alignItems: 'center',
         gap: '5px',
-        background: 'rgba(15, 20, 31, 0.94)',
+        background: 'rgba(22, 25, 31, 0.94)',
         WebkitBackdropFilter: 'blur(12px)',
         backdropFilter: 'blur(12px)',
         border: '1px solid var(--border-color)',
@@ -216,8 +216,8 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
           onClick={() => setActiveDropdown(activeDropdown === 'mode' ? null : 'mode')}
           title="Select 2D Vector CAD Drafting Mode"
           style={{
-            background: 'rgba(0, 210, 255, 0.12)',
-            border: '1px solid rgba(0, 210, 255, 0.3)',
+            background: 'rgba(79, 143, 214, 0.12)',
+            border: '1px solid rgba(79, 143, 214, 0.3)',
             borderRadius: '4px',
             color: 'var(--cad-cyan)',
             padding: '4px 8px',
@@ -254,7 +254,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
               borderRadius: '6px',
               padding: '4px',
               minWidth: '220px',
-              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.8), 0 0 16px rgba(0, 210, 255, 0.15)',
+              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.8)',
               zIndex: 100,
               display: 'flex',
               flexDirection: 'column',
@@ -281,7 +281,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
                     justifyContent: 'space-between',
                     padding: '6px 8px',
                     borderRadius: '4px',
-                    background: isActive ? 'rgba(0, 210, 255, 0.15)' : 'transparent',
+                    background: isActive ? 'rgba(79, 143, 214, 0.15)' : 'transparent',
                     border: 'none',
                     color: isActive ? 'var(--cad-cyan)' : 'var(--text-primary)',
                     cursor: 'pointer',
@@ -338,7 +338,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
             style={{
               fontSize: '9.5px',
               fontFamily: 'var(--font-mono)',
-              background: 'rgba(0, 210, 255, 0.18)',
+              background: 'rgba(79, 143, 214, 0.18)',
               color: 'var(--cad-cyan)',
               padding: '1px 4px',
               borderRadius: '3px',
@@ -369,7 +369,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
               borderRadius: '6px',
               padding: '4px',
               minWidth: '210px',
-              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.8), 0 0 16px rgba(0, 210, 255, 0.15)',
+              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.8)',
               zIndex: 100,
               display: 'flex',
               flexDirection: 'column',
@@ -422,7 +422,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
                 justifyContent: 'space-between',
                 padding: '6px 8px',
                 borderRadius: '4px',
-                background: activeShowDimensions ? 'rgba(0, 210, 255, 0.15)' : 'transparent',
+                background: activeShowDimensions ? 'rgba(79, 143, 214, 0.15)' : 'transparent',
                 border: 'none',
                 color: activeShowDimensions ? 'var(--cad-cyan)' : 'var(--text-secondary)',
                 cursor: 'pointer',
@@ -611,7 +611,7 @@ export const BlueprintToolbar: React.FC<BlueprintToolbarProps> = ({
               borderRadius: '6px',
               padding: '4px',
               minWidth: '230px',
-              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.8), 0 0 16px rgba(16, 185, 129, 0.15)',
+              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.8)',
               zIndex: 100,
               display: 'flex',
               flexDirection: 'column',

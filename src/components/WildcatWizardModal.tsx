@@ -10,6 +10,8 @@ import {
   WildcatTransformResult 
 } from '../utils/wildcatting';
 import { calculateVolumetrics, analyzeCaseForming } from '../utils/volumetrics';
+import { getCaseOuterSampleZ, getOuterRadiusAt } from '../engine';
+import { buildClosedSvgContour } from '../utils/cartridgeHelpers';
 import { 
   Wand2, 
   X, 
@@ -82,8 +84,9 @@ export const WildcatWizardModal: React.FC<WildcatWizardModalProps> = ({
 
   const parent = allCartridges[selectedParentId] || activeCartridge;
 
-  // Compute Transformation Result
-  const transformResult: WildcatTransformResult = useMemo(() => {
+  // Compute Transformation Result only while modal is open
+  const transformResult: WildcatTransformResult | null = useMemo(() => {
+    if (!isOpen) return null;
     if (wizardMode === 'neck') {
       return transformNeckCaliber(parent, selectedCaliber, customWildcatName || undefined);
     } else if (wizardMode === 'ackley') {
@@ -117,14 +120,14 @@ export const WildcatWizardModal: React.FC<WildcatWizardModalProps> = ({
         estimatedCapacityDeltaPercent: capDelta
       };
     }
-  }, [parent, wizardMode, selectedCaliber, ackleyAngle, blowoutInches, selectedActionId, customWildcatName]);
+  }, [isOpen, parent, wizardMode, selectedCaliber, ackleyAngle, blowoutInches, selectedActionId, customWildcatName]);
 
-  const newCartridge = transformResult.cartridge;
-  const parentVol = useMemo(() => calculateVolumetrics(parent), [parent]);
-  const newVol = useMemo(() => calculateVolumetrics(newCartridge), [newCartridge]);
-  const caseForming = useMemo(() => analyzeCaseForming(parent, newCartridge), [parent, newCartridge]);
+  const newCartridge = transformResult?.cartridge ?? parent;
+  const parentVol = useMemo(() => (isOpen ? calculateVolumetrics(parent) : null), [isOpen, parent]);
+  const newVol = useMemo(() => (isOpen ? calculateVolumetrics(newCartridge) : null), [isOpen, newCartridge]);
+  const caseForming = useMemo(() => (isOpen ? analyzeCaseForming(parent, newCartridge) : null), [isOpen, parent, newCartridge]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !transformResult || !parentVol || !newVol || !caseForming) return null;
 
   const handleApply = () => {
     onApplyWildcat(newCartridge);
@@ -165,10 +168,10 @@ export const WildcatWizardModal: React.FC<WildcatWizardModalProps> = ({
           maxWidth: '96vw',
           height: '740px',
           maxHeight: '92vh',
-          background: 'rgba(15, 20, 31, 0.98)',
+          background: 'rgba(22, 25, 31, 0.98)',
           border: '1.5px solid var(--cad-cyan)',
           borderRadius: '10px',
-          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 210, 255, 0.25)',
+          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.8)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden'
@@ -185,7 +188,7 @@ export const WildcatWizardModal: React.FC<WildcatWizardModalProps> = ({
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{
-              background: 'rgba(0, 210, 255, 0.15)',
+              background: 'rgba(79, 143, 214, 0.15)',
               padding: '7px',
               borderRadius: '6px',
               color: 'var(--cad-cyan)',
@@ -331,8 +334,8 @@ export const WildcatWizardModal: React.FC<WildcatWizardModalProps> = ({
                   type="button"
                   onClick={() => setIsPickerOpen(true)}
                   style={{
-                    background: 'rgba(0, 240, 255, 0.12)',
-                    border: '1px solid rgba(0, 240, 255, 0.3)',
+                    background: 'rgba(79, 143, 214, 0.12)',
+                    border: '1px solid rgba(79, 143, 214, 0.3)',
                     borderRadius: '6px',
                     color: 'var(--cad-cyan)',
                     padding: '6px 12px',
@@ -503,7 +506,7 @@ export const WildcatWizardModal: React.FC<WildcatWizardModalProps> = ({
                         key={act.id}
                         onClick={() => setSelectedActionId(act.id)}
                         style={{
-                          background: isSelected ? 'rgba(0, 210, 255, 0.12)' : 'var(--bg-card)',
+                          background: isSelected ? 'rgba(79, 143, 214, 0.12)' : 'var(--bg-card)',
                           border: `1px solid ${isSelected ? 'var(--cad-cyan)' : 'var(--border-color)'}`,
                           borderRadius: '6px',
                           padding: '10px 12px',
@@ -729,70 +732,33 @@ export const WildcatWizardModal: React.FC<WildcatWizardModalProps> = ({
                 {/* Centerline */}
                 <line x1="20" y1="80" x2="440" y2="80" stroke="#334155" strokeWidth="1" strokeDasharray="6,4,2,4" />
 
-                {/* Parent Profile (Muted Gray) */}
+                {/* Parent vs Wildcat Contours (Vertically & Horizontally Bounded) */}
                 {(() => {
                   const maxCoal = Math.max(parent.coal, newCartridge.coal, 1.5);
-                  const scale = 360 / maxCoal;
+                  const maxDia = Math.max(
+                    parent.rim_diameter,
+                    parent.base_diameter,
+                    parent.belt_diameter ?? 0,
+                    newCartridge.rim_diameter,
+                    newCartridge.base_diameter,
+                    newCartridge.belt_diameter ?? 0,
+                    0.3
+                  );
+                  const scale = Math.min(360 / maxCoal, 120 / maxDia);
                   const ox = 30;
                   const cy = 80;
 
-                  // Render simple parent body
-                  const pHead = ox;
-                  const pBody = ox + parent.body_length * scale;
-                  const pShoulder = ox + (parent.body_length + parent.shoulder_length) * scale;
-                  const pMouth = ox + parent.case_length * scale;
-                  const pTip = ox + parent.coal * scale;
+                  const buildProfile = (spec: CartridgeSpec) => {
+                    const pts: Array<[number, number]> = getCaseOuterSampleZ(spec, 64, 0).map((z) => [
+                      ox + z * scale,
+                      getOuterRadiusAt(spec, z) * scale,
+                    ]);
+                    pts.push([ox + spec.coal * scale, 0]);
+                    return buildClosedSvgContour(pts, (x, r) => `${x.toFixed(2)} ${(cy + r).toFixed(2)}`);
+                  };
 
-                  const pr1 = (parent.rim_diameter / 2) * scale * 0.9;
-                  const pp1 = (parent.base_diameter / 2) * scale * 0.9;
-                  const pp2 = (parent.shoulder_start_diameter / 2) * scale * 0.9;
-                  const ph2 = (parent.neck_diameter_mouth / 2) * scale * 0.9;
-
-                  const parentPath = `
-                    M ${pHead} ${cy - pr1}
-                    L ${pHead + 4} ${cy - pr1}
-                    L ${pHead + 4} ${cy - pp1}
-                    L ${pBody} ${cy - pp2}
-                    L ${pShoulder} ${cy - ph2}
-                    L ${pMouth} ${cy - ph2}
-                    L ${pTip} ${cy}
-                    L ${pMouth} ${cy + ph2}
-                    L ${pShoulder} ${cy + ph2}
-                    L ${pBody} ${cy + pp2}
-                    L ${pHead + 4} ${cy + pp1}
-                    L ${pHead + 4} ${cy + pr1}
-                    L ${pHead} ${cy + pr1}
-                    Z
-                  `;
-
-                  // Render Wildcat Profile (Vibrant Copper/Cyan)
-                  const wHead = ox;
-                  const wBody = ox + newCartridge.body_length * scale;
-                  const wShoulder = ox + (newCartridge.body_length + newCartridge.shoulder_length) * scale;
-                  const wMouth = ox + newCartridge.case_length * scale;
-                  const wTip = ox + newCartridge.coal * scale;
-
-                  const wr1 = (newCartridge.rim_diameter / 2) * scale * 0.9;
-                  const wp1 = (newCartridge.base_diameter / 2) * scale * 0.9;
-                  const wp2 = (newCartridge.shoulder_start_diameter / 2) * scale * 0.9;
-                  const wh2 = (newCartridge.neck_diameter_mouth / 2) * scale * 0.9;
-
-                  const wildcatPath = `
-                    M ${wHead} ${cy - wr1}
-                    L ${wHead + 4} ${cy - wr1}
-                    L ${wHead + 4} ${cy - wp1}
-                    L ${wBody} ${cy - wp2}
-                    L ${wShoulder} ${cy - wh2}
-                    L ${wMouth} ${cy - wh2}
-                    L ${wTip} ${cy}
-                    L ${wMouth} ${cy + wh2}
-                    L ${wShoulder} ${cy + wh2}
-                    L ${wBody} ${cy + wp2}
-                    L ${wHead + 4} ${cy + wp1}
-                    L ${wHead + 4} ${cy + wr1}
-                    L ${wHead} ${cy + wr1}
-                    Z
-                  `;
+                  const parentPath = buildProfile(parent);
+                  const wildcatPath = buildProfile(newCartridge);
 
                   return (
                     <g>
@@ -1018,7 +984,7 @@ export const WildcatWizardModal: React.FC<WildcatWizardModalProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                boxShadow: '0 2px 10px rgba(0, 210, 255, 0.3)'
+                boxShadow: '0 2px 10px rgba(79, 143, 214, 0.3)'
               }}
             >
               <Sparkles size={14} />

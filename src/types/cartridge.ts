@@ -16,6 +16,12 @@ export interface BulletProfile {
   bearing_surface_length_in?: number;
   material: BulletMaterial;
   plastic_tip_length_in: number;
+  is_heeled?: boolean;
+  heel_diameter_in?: number;
+  hollow_point_dia_in?: number;
+  hollow_point_depth_in?: number;
+  cannelure_pos_in?: number;
+  driving_band_count?: number;
 }
 
 export interface ChamberOverrides {
@@ -140,6 +146,8 @@ export interface ChamberCollisionReport {
 
 export interface SetbackResult {
   can_rechamber_clean: boolean;
+  rechamber_feasible: boolean;
+  infeasible_reason?: string;
   required_setback_inches: number;
   required_setback_mm: number;
   interference_locations: string[];

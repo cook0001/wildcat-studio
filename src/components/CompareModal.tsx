@@ -27,13 +27,15 @@ export const CompareModal: React.FC<CompareModalProps> = ({
 
   const volumetricsById = useMemo(() => {
     const map = new Map<string, ReturnType<typeof calculateVolumetrics>>();
+    if (!isOpen) return map;
     for (const c of allCartridges) {
       map.set(c.id, calculateVolumetrics(c));
     }
     return map;
-  }, [allCartridges]);
+  }, [isOpen, allCartridges]);
 
   const filteredCartridges = useMemo(() => {
+    if (!isOpen) return [];
     const q = search.trim().toLowerCase();
     return allCartridges.filter((c) => {
       if (c.id === activeCartridge.id) return false; // don't compare to self
@@ -48,7 +50,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
         c.standard.toLowerCase().includes(q)
       );
     });
-  }, [allCartridges, search, filterCaliberOnly, activeCartridge]);
+  }, [isOpen, allCartridges, search, filterCaliberOnly, activeCartridge]);
 
   if (!isOpen) return null;
 
@@ -76,10 +78,10 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           width: '640px',
           maxWidth: '94vw',
           maxHeight: '85vh',
-          background: 'rgba(15, 20, 31, 0.98)',
+          background: 'rgba(22, 25, 31, 0.98)',
           border: '1.5px solid var(--cad-cyan)',
           borderRadius: '10px',
-          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 210, 255, 0.25)',
+          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.8)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden'
@@ -95,7 +97,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           justifyContent: 'space-between'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ background: 'rgba(0, 210, 255, 0.15)', color: 'var(--cad-cyan)', padding: '6px', borderRadius: '6px' }}>
+            <div style={{ background: 'rgba(79, 143, 214, 0.15)', color: 'var(--cad-cyan)', padding: '6px', borderRadius: '6px' }}>
               <Layers size={18} />
             </div>
             <div>
@@ -140,7 +142,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           <button
             onClick={() => setFilterCaliberOnly(!filterCaliberOnly)}
             style={{
-              background: filterCaliberOnly ? 'rgba(0, 210, 255, 0.2)' : 'var(--bg-card)',
+              background: filterCaliberOnly ? 'rgba(79, 143, 214, 0.2)' : 'var(--bg-card)',
               border: `1px solid ${filterCaliberOnly ? 'var(--cad-cyan)' : 'var(--border-color)'}`,
               color: filterCaliberOnly ? 'var(--cad-cyan)' : 'var(--text-secondary)',
               padding: '6px 10px',
@@ -201,7 +203,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                         fontFamily: 'var(--font-mono)',
                         padding: '1px 5px',
                         borderRadius: '3px',
-                        background: c.standard === 'Wildcat' ? 'rgba(240, 136, 62, 0.2)' : 'rgba(0, 210, 255, 0.2)',
+                        background: c.standard === 'Wildcat' ? 'rgba(240, 136, 62, 0.2)' : 'rgba(79, 143, 214, 0.2)',
                         color: c.standard === 'Wildcat' ? 'var(--cad-copper)' : 'var(--cad-cyan)',
                         fontWeight: 700
                       }}>

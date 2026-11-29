@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-28
+
+### Added
+- High-detail 2D and 3D projectile rendering: smooth elliptical round-nose domes, tapered flat-nose shoulders, distinct ballistic polymer tips, recessed hollow-point cavities (exterior and cutaway), heeled rimfire bullet steps inside case walls, and driving-band / crimp cannelure relief geometry (`src/engine/bullet.ts`, `src/utils/cartridgeHelpers.ts`, `src/components/BlueprintCanvas.tsx`, `src/components/ThreeViewport.tsx`, `src/components/PrintableSheet.tsx`).
+- Procedural `RoomEnvironment` PBR reflections, ACES Filmic tone mapping, distinct brass/copper/monolithic/polymer materials, and seated nickel primer cup rendering in `ThreeViewport.tsx`.
+- Beveled forward extractor groove transitions (`extractor_angle`) and SAAMI belt axial positioning (`getBeltEndZ`) across case contour generation and chamber clearance modeling (`src/engine/caseGeometry.ts`, `src/engine/chamber.ts`).
+- Local macOS Developer ID signing and verification workflow (`scripts/build-macos-signed.sh`, `npm run build:macos:signed`) plus Linux GPG release signing (`rpmsign` for `.rpm` headers, detached `.asc` signatures for Linux packages and `SHA256SUMS.txt`, and exported `wildcat-studio-signing-key.asc`) in `.github/workflows/release.yml`.
+- Flat geometric vector SVG application icon (`src-tauri/icons/icon.svg`, `public/favicon.svg`, `docs/assets/favicon.svg`) regenerated across all desktop and web icon targets.
+- Repository contribution guidelines (`CONTRIBUTING.md`) and tag-triggered releases (`v*`) alongside `workflow_dispatch`.
+
+### Changed
+- Updated Tauri bundle identifier from `com.wildcatstudio.app` to `com.wildcatstudio.desktop` to eliminate macOS `.app` identifier suffix conflicts.
+- Restyled desktop UI (`src/index.css` and components) and documentation site (`docs/styles.css` and HTML pages) to flat neutral graphite surfaces with a single Machined Steel Blue (`#4f8fd6`) accent, removing glowing shadows and competing neon accents.
+- Standardized CI workflow (`ci.yml`) and cleaned up `README.md` and `SECURITY.md`; removed stale v1.0.0 root `SHA256SUMS.txt`.
+
+### Fixed
+- Corrected 42 cartridge preset geometry anomalies across `magnumsElr.ts`, `dangerousGame.ts`, `handgunPistol.ts`, `hunting.ts`, `military.ts`, and `straightWallLever.ts` (including misclassified `rebated`/`semi_rimmed` rim types, negative neck wall clearances, `.500 Nitro Express` straight-wall taper, and `.500 Wyoming Express` belt/extractor dimensions) and resynced `docs/data/cartridges.json`.
+- Fixed bullet catalog inference substring matching (`"rn"` false positives on Hornady/Barnes names), `.350 Legend` straight-wall classification, freebore lower-bound clamping, barrel setback feasibility, and LoadBench `.loadbench` round-trip parsing.
+- Moved Rust Typst PDF compilation and OS print/viewer launching onto async `spawn_blocking` tasks with threaded stdin pipes and bounded 10 MB file reads in `src-tauri/src/lib.rs`, added `.grtload` file association, and disabled native webview drag-drop interception so HTML5 drag-drop works reliably.
+- Fixed UI/CAD edge cases across `useHistory.ts`, `ThreeViewport.tsx` ResizeObserver and hollow-point-safe lead core bounds, `DimensionEditorPopover.tsx` undo/redo/Escape behavior, `ReamerCADShopPrint.tsx` print escaping, and `Typst` table escaping.
+
 ## [1.1.1] - 2026-11-20
 
 ### Fixed

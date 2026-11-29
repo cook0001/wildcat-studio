@@ -20,7 +20,7 @@ interface LicenseModalProps {
 
 type TabKey = 'eula' | 'algorithms' | 'safety' | 'opensource';
 
-const APP_VER = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0';
+const APP_VER = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.2.0';
 
 const FULL_LICENSE_TEXT = `WILDCAT STUDIO — MIT LICENSE & ENGINEERING SAFETY NOTICE
 Version ${APP_VER} • Copyright (c) 2026 Daniel Cook / Wildcat Studio
@@ -113,7 +113,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={{
           background: '#0a0e17',
-          border: '1px solid rgba(0, 210, 255, 0.35)',
+          border: '1px solid rgba(79, 143, 214, 0.35)',
           borderRadius: '10px',
           width: '740px',
           maxWidth: '94vw',
@@ -121,7 +121,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 210, 255, 0.15)',
+          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.9)',
           position: 'relative',
           overflow: 'hidden'
         }}
@@ -141,8 +141,8 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
               width: '36px',
               height: '36px',
               borderRadius: '8px',
-              background: 'rgba(0, 210, 255, 0.12)',
-              border: '1px solid rgba(0, 210, 255, 0.3)',
+              background: 'rgba(79, 143, 214, 0.12)',
+              border: '1px solid rgba(79, 143, 214, 0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -161,9 +161,9 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                   letterSpacing: '0.5px',
                   padding: '2px 6px',
                   borderRadius: '4px',
-                  background: 'rgba(0, 210, 255, 0.15)',
+                  background: 'rgba(79, 143, 214, 0.15)',
                   color: 'var(--cad-cyan)',
-                  border: '1px solid rgba(0, 210, 255, 0.3)'
+                  border: '1px solid rgba(79, 143, 214, 0.3)'
                 }}>
                   MIT Open Source
                 </span>
@@ -253,8 +253,8 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
           {activeTab === 'eula' && (
             <>
               <div style={{
-                background: 'rgba(0, 210, 255, 0.06)',
-                border: '1px solid rgba(0, 210, 255, 0.2)',
+                background: 'rgba(79, 143, 214, 0.06)',
+                border: '1px solid rgba(79, 143, 214, 0.2)',
                 borderRadius: '6px',
                 padding: '12px 14px',
                 color: '#e2e8f0'
@@ -351,7 +351,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                   fontSize: '11px',
                   color: 'var(--cad-copper)'
                 }}>
-                  Sg = [ 30 · m ] / [ T² · d³ · l · (1 + l²) ] · (P / 29.92) · [ (460 + T_f) / 519 ]
+                  Sg = [ 30 · m ] / [ t² · d³ · l · (1 + l²) ] · (v / 2800)^(1/3) · [ (460 + T_f) / 519 ] · (29.92 / P)
                 </div>
               </div>
 

@@ -2,7 +2,14 @@ import React, { useMemo, useRef } from 'react';
 import { CartridgeSpec } from '../types/cartridge';
 import { calculateVolumetrics, calculateReamerSpecs } from '../utils/volumetrics';
 import { openStandalonePrintWindow } from '../utils/fileExport';
-import { escapeHtml } from '../utils/cartridgeHelpers';
+import { buildClosedSvgContour, escapeHtml, getBulletSampleX } from '../utils/cartridgeHelpers';
+import {
+  getBulletRadiusAt,
+  getCaseOuterSampleZ,
+  getOuterRadiusAt,
+  isStraightWall,
+  resolveBulletProfile,
+} from '../engine';
 import { Printer, X, FileText } from 'lucide-react';
 
 interface PrintableSheetProps {
@@ -245,107 +252,126 @@ export const PrintableSheet: React.FC<PrintableSheetProps> = ({
 
             {/* Render 2D Vector Silhouette */}
             {(() => {
-              const totalLen = Math.max(cartridge.coal, cartridge.case_length + 0.6);
-              const scale = 680 / totalLen;
-              const ox = 70;
+              const totalLen = Math.max(cartridge.coal, cartridge.case_length + 0.1, 0.4);
+              const maxDia = Math.max(
+                cartridge.rim_diameter,
+                cartridge.base_diameter,
+                cartridge.belt_diameter ?? 0,
+                cartridge.bullet_diameter,
+                0.1
+              );
+              const scale = Math.min(680 / totalLen, 130 / maxDia);
+              const ox = 85;
               const cy = 120;
 
               const pxHead = ox;
-              const rimThick = Math.max(0.045, cartridge.rim_thickness || 0.054);
-              const extWidth = Math.max(0.035, cartridge.extractor_width || 0.042);
-              const pxRimEnd = ox + rimThick * scale;
-              const pxGrooveEnd = pxRimEnd + extWidth * scale;
+              const pxGrooveEnd = ox + (cartridge.rim_thickness + (cartridge.rim_type === 'rimmed' || cartridge.rim_type === 'rimfire' ? 0 : cartridge.extractor_width)) * scale;
               const pxBody = ox + cartridge.body_length * scale;
-              const pxShoulder = ox + (cartridge.body_length + cartridge.shoulder_length) * scale;
               const pxMouth = ox + cartridge.case_length * scale;
               const pxTip = ox + cartridge.coal * scale;
 
-              const rRim = (cartridge.rim_diameter / 2) * scale;
-              const rGroove = ((cartridge.extractor_diameter || (cartridge.base_diameter * 0.86)) / 2) * scale;
+              const rMax = (maxDia / 2) * scale;
               const rBase = (cartridge.base_diameter / 2) * scale;
               const rShoulder = (cartridge.shoulder_start_diameter / 2) * scale;
               const rMouth = (cartridge.neck_diameter_mouth / 2) * scale;
               const rBullet = (cartridge.bullet_diameter / 2) * scale;
+              const straightWall = isStraightWall(cartridge);
 
-              // Authentic Ogive Curve and Seated Shank
-              const seatedDepth = Math.max(0.20, Math.min(cartridge.seating_depth || 0.32, (cartridge.case_length - cartridge.body_length) * 1.1));
-              const pxSeatedBase = Math.max(pxShoulder, pxMouth - seatedDepth * scale);
-              const exposedBulletLen = Math.max(0.25, (cartridge.coal - cartridge.case_length));
-              const bearingLen = exposedBulletLen * 0.35;
-              const pxOgiveStart = pxMouth + bearingLen * scale;
-              const rMeplat = rBullet * 0.22;
+              const outerPts: Array<[number, number]> = getCaseOuterSampleZ(cartridge, 96, 0).map((z) => [
+                z,
+                getOuterRadiusAt(cartridge, z),
+              ]);
+              const casePath = buildClosedSvgContour(
+                outerPts,
+                (z, r) => `${(ox + z * scale).toFixed(2)} ${(cy + r * scale).toFixed(2)}`
+              );
 
-              // Extractor groove case outline
-              const casePath = `
-                M ${pxHead} ${cy - rRim}
-                L ${pxRimEnd} ${cy - rRim}
-                L ${pxRimEnd} ${cy - rGroove}
-                L ${pxGrooveEnd} ${cy - rGroove}
-                L ${pxGrooveEnd} ${cy - rBase}
-                L ${pxBody} ${cy - rShoulder}
-                L ${pxShoulder} ${cy - rMouth}
-                L ${pxMouth} ${cy - rMouth}
-                L ${pxMouth} ${cy + rMouth}
-                L ${pxShoulder} ${cy + rMouth}
-                L ${pxBody} ${cy + rShoulder}
-                L ${pxGrooveEnd} ${cy + rBase}
-                L ${pxGrooveEnd} ${cy + rGroove}
-                L ${pxRimEnd} ${cy + rGroove}
-                L ${pxRimEnd} ${cy + rRim}
-                L ${pxHead} ${cy + rRim}
-                Z
-              `;
+              const bulletProfile = resolveBulletProfile(cartridge);
+              const bulletLen = Math.max(0.05, cartridge.bullet_length);
+              const zBulletBase = cartridge.coal - bulletLen;
+              const hasPolymerTip =
+                bulletProfile.plastic_tip_length_in > 0.01 &&
+                bulletProfile.plastic_tip_length_in < bulletLen * 0.4;
+              const xTipStart = hasPolymerTip ? bulletLen - bulletProfile.plastic_tip_length_in : bulletLen;
+              const bulletPts: Array<[number, number]> = [];
+              const exposedPts: Array<[number, number]> = [];
+              const tipPts: Array<[number, number]> = [];
+              for (const x of getBulletSampleX(cartridge, bulletProfile, 72)) {
+                const z = zBulletBase + x;
+                const r = getBulletRadiusAt(cartridge, x, bulletProfile, true);
+                bulletPts.push([z, r]);
+                if (z >= cartridge.case_length - 1e-4) {
+                  exposedPts.push([z, r]);
+                }
+                if (hasPolymerTip && x >= xTipStart - 1e-4) {
+                  tipPts.push([z, r]);
+                }
+              }
+              if (
+                cartridge.coal > cartridge.case_length + 1e-3 &&
+                (exposedPts.length === 0 || exposedPts[0][0] > cartridge.case_length + 1e-3)
+              ) {
+                const xAtMouth = Math.max(0, Math.min(bulletLen, cartridge.case_length - zBulletBase));
+                exposedPts.unshift([cartridge.case_length, getBulletRadiusAt(cartridge, xAtMouth, bulletProfile, true)]);
+              }
 
-              // Seated bullet shank inside neck (hidden contour)
-              const seatedShankPath = `
-                M ${pxSeatedBase} ${cy - rBullet}
-                L ${pxMouth} ${cy - rBullet}
-                L ${pxMouth} ${cy + rBullet}
-                L ${pxSeatedBase} ${cy + rBullet}
-                Z
-              `;
+              const seatedFullPath = buildClosedSvgContour(
+                bulletPts,
+                (z, r) => `${(ox + z * scale).toFixed(2)} ${(cy + r * scale).toFixed(2)}`
+              );
+              const bulletExposedPath =
+                exposedPts.length >= 2
+                  ? buildClosedSvgContour(
+                      exposedPts,
+                      (z, r) => `${(ox + z * scale).toFixed(2)} ${(cy + r * scale).toFixed(2)}`
+                    )
+                  : '';
+              const polymerTipSvgPath =
+                tipPts.length >= 2
+                  ? buildClosedSvgContour(
+                      tipPts,
+                      (z, r) => `${(ox + z * scale).toFixed(2)} ${(cy + r * scale).toFixed(2)}`
+                    )
+                  : '';
 
-              // Curved Tangent Ogive with Meplat Tip and Cylindrical Bearing Shank
-              const bulletExposedPath = `
-                M ${pxMouth} ${cy - rBullet}
-                L ${pxOgiveStart} ${cy - rBullet}
-                Q ${(pxOgiveStart + pxTip) / 2} ${cy - rBullet * 0.95}, ${pxTip} ${cy - rMeplat}
-                L ${pxTip} ${cy + rMeplat}
-                Q ${(pxOgiveStart + pxTip) / 2} ${cy + rBullet * 0.95}, ${pxOgiveStart} ${cy + rBullet}
-                L ${pxMouth} ${cy + rBullet}
-                Z
-              `;
+              const pxBulletMid = ox + Math.min(cartridge.coal - 0.05, cartridge.case_length + Math.max(0.05, (cartridge.coal - cartridge.case_length) * 0.35)) * scale;
 
               return (
                 <g>
-                  {/* Seated shank inside neck (dashed line) */}
-                  <path d={seatedShankPath} fill="rgba(253, 186, 116, 0.25)" stroke="#c2410c" strokeWidth="1.2" strokeDasharray="4,2" />
+                  {/* Full bullet silhouette (dashed inside case) */}
+                  <path d={seatedFullPath} fill="rgba(253, 186, 116, 0.25)" stroke="#c2410c" strokeWidth="1.1" strokeDasharray="4,2" />
 
                   {/* Case Body */}
                   <path d={casePath} fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.8" />
 
                   {/* Exposed Bullet Body with Ogive */}
-                  <path d={bulletExposedPath} fill="#fdba74" stroke="#c2410c" strokeWidth="1.8" />
+                  {bulletExposedPath && (
+                    <path d={bulletExposedPath} fill="#fdba74" stroke="#c2410c" strokeWidth="1.8" />
+                  )}
 
-                  {/* Leader Lines & Callouts */}
+                  {/* Polymer Ballistic Tip */}
+                  {polymerTipSvgPath && (
+                    <path d={polymerTipSvgPath} fill="#c83e2b" stroke="#991b1b" strokeWidth="1.2" />
+                  )}
+
                   {/* Overall Length L6 */}
-                  <line x1={pxHead} y1={cy - rRim - 25} x2={pxTip} y2={cy - rRim - 25} stroke="#0f172a" strokeWidth="1" />
-                  <line x1={pxHead} y1={cy - rRim - 5} x2={pxHead} y2={cy - rRim - 30} stroke="#64748b" strokeWidth="0.8" />
-                  <line x1={pxTip} y1={cy - 5} x2={pxTip} y2={cy - rRim - 30} stroke="#64748b" strokeWidth="0.8" />
-                  <text x={(pxHead + pxTip) / 2} y={cy - rRim - 30} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">
+                  <line x1={pxHead} y1={cy - rMax - 24} x2={pxTip} y2={cy - rMax - 24} stroke="#0f172a" strokeWidth="1" />
+                  <line x1={pxHead} y1={cy - rMax - 4} x2={pxHead} y2={cy - rMax - 29} stroke="#64748b" strokeWidth="0.8" />
+                  <line x1={pxTip} y1={cy - 4} x2={pxTip} y2={cy - rMax - 29} stroke="#64748b" strokeWidth="0.8" />
+                  <text x={(pxHead + pxTip) / 2} y={cy - rMax - 29} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">
                     L₆ (COAL): {fmt(cartridge.coal)}
                   </text>
 
                   {/* Case Length L3 */}
-                  <line x1={pxHead} y1={cy + rRim + 25} x2={pxMouth} y2={cy + rRim + 25} stroke="#0f172a" strokeWidth="1" />
-                  <line x1={pxHead} y1={cy + rRim + 5} x2={pxHead} y2={cy + rRim + 30} stroke="#64748b" strokeWidth="0.8" />
-                  <line x1={pxMouth} y1={cy + rMouth + 5} x2={pxMouth} y2={cy + rRim + 30} stroke="#64748b" strokeWidth="0.8" />
-                  <text x={(pxHead + pxMouth) / 2} y={cy + rRim + 38} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">
+                  <line x1={pxHead} y1={cy + rMax + 24} x2={pxMouth} y2={cy + rMax + 24} stroke="#0f172a" strokeWidth="1" />
+                  <line x1={pxHead} y1={cy + rMax + 4} x2={pxHead} y2={cy + rMax + 29} stroke="#64748b" strokeWidth="0.8" />
+                  <line x1={pxMouth} y1={cy + rMouth + 4} x2={pxMouth} y2={cy + rMax + 29} stroke="#64748b" strokeWidth="0.8" />
+                  <text x={(pxHead + pxMouth) / 2} y={cy + rMax + 38} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">
                     L₃ (Case Length): {fmt(cartridge.case_length)}
                   </text>
 
                   {/* Rim Dia Callout */}
-                  <text x={pxHead - 10} y={cy - rRim - 4} textAnchor="end" fontSize="10" fontWeight="700" fill="#0f172a">
+                  <text x={pxHead - 8} y={cy - rMax - 4} textAnchor="end" fontSize="10" fontWeight="700" fill="#0f172a">
                     R₁: {fmt(cartridge.rim_diameter)}
                   </text>
 
@@ -355,18 +381,20 @@ export const PrintableSheet: React.FC<PrintableSheetProps> = ({
                   </text>
 
                   {/* Shoulder Callout */}
-                  <text x={pxBody} y={cy - rShoulder - 6} textAnchor="middle" fontSize="10" fontWeight="700" fill="#0f172a">
-                    P₂: {fmt(cartridge.shoulder_start_diameter)} (α={cartridge.shoulder_angle}°)
-                  </text>
+                  {!straightWall && (
+                    <text x={pxBody} y={cy - rShoulder - 6} textAnchor="middle" fontSize="10" fontWeight="700" fill="#0f172a">
+                      P₂: {fmt(cartridge.shoulder_start_diameter)} (α={cartridge.shoulder_angle}°)
+                    </text>
+                  )}
 
                   {/* Mouth Callout */}
                   <text x={pxMouth} y={cy - rMouth - 6} textAnchor="middle" fontSize="10" fontWeight="700" fill="#0f172a">
                     H₂: {fmt(cartridge.neck_diameter_mouth)}
                   </text>
 
-                  {/* Bullet G1 Callout (Offset Above Bearing Shank with Pointer) */}
-                  <line x1={pxOgiveStart} y1={cy - rBullet} x2={pxOgiveStart} y2={cy - rBullet - 18} stroke="#c2410c" strokeWidth="0.8" />
-                  <text x={pxOgiveStart} y={cy - rBullet - 22} textAnchor="middle" fontSize="10" fontWeight="700" fill="#c2410c">
+                  {/* Bullet G1 Callout */}
+                  <line x1={pxBulletMid} y1={cy - rBullet} x2={pxBulletMid} y2={cy - rBullet - 16} stroke="#c2410c" strokeWidth="0.8" />
+                  <text x={pxBulletMid} y={cy - rBullet - 20} textAnchor="middle" fontSize="10" fontWeight="700" fill="#c2410c">
                     G₁: {fmt(cartridge.bullet_diameter)}
                   </text>
                 </g>
@@ -437,7 +465,7 @@ export const PrintableSheet: React.FC<PrintableSheetProps> = ({
 
               <div style={{ borderLeft: '1px solid #cbd5e1', paddingLeft: '8px', fontSize: '10px' }}>
                 <div>DATE: <strong>{new Date().toLocaleDateString()}</strong></div>
-                <div>SCALE: <strong>1:1 CAD</strong></div>
+                <div>SCALE: <strong>NTS (FIT)</strong></div>
                 <div>TOLERANCE: <strong>±0.0005"</strong></div>
                 <div>APPROVED: <strong>WILDCAT STUDIO</strong></div>
               </div>

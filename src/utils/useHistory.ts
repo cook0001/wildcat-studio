@@ -14,6 +14,7 @@ export function useHistory<T>(initialPresent: T, maxHistory = 50) {
   });
 
   const lastCommittedRef = useRef<T>(initialPresent);
+  const hasPendingRef = useRef<boolean>(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearPendingCommit = useCallback(() => {
@@ -27,6 +28,16 @@ export function useHistory<T>(initialPresent: T, maxHistory = 50) {
 
   const undo = useCallback(() => {
     clearPendingCommit();
+    if (hasPendingRef.current) {
+      hasPendingRef.current = false;
+      const reverted = lastCommittedRef.current;
+      setHistory((prev) => ({
+        past: prev.past,
+        present: reverted,
+        future: [prev.present, ...prev.future].slice(0, maxHistory),
+      }));
+      return;
+    }
     setHistory((prev) => {
       if (prev.past.length === 0) return prev;
       const previous = prev.past[prev.past.length - 1];
@@ -41,6 +52,7 @@ export function useHistory<T>(initialPresent: T, maxHistory = 50) {
 
   const redo = useCallback(() => {
     clearPendingCommit();
+    hasPendingRef.current = false;
     setHistory((prev) => {
       if (prev.future.length === 0) return prev;
       const next = prev.future[0];
@@ -59,6 +71,7 @@ export function useHistory<T>(initialPresent: T, maxHistory = 50) {
     if (commitImmediately) {
       const committedPrev = lastCommittedRef.current;
       lastCommittedRef.current = newPresent;
+      hasPendingRef.current = false;
       setHistory((prev) => ({
         past: [...prev.past, committedPrev].slice(-maxHistory),
         present: newPresent,
@@ -67,6 +80,7 @@ export function useHistory<T>(initialPresent: T, maxHistory = 50) {
       return;
     }
 
+    hasPendingRef.current = true;
     setHistory((prev) => ({
       ...prev,
       present: newPresent,
@@ -75,6 +89,7 @@ export function useHistory<T>(initialPresent: T, maxHistory = 50) {
     timerRef.current = setTimeout(() => {
       const committedPrev = lastCommittedRef.current;
       lastCommittedRef.current = newPresent;
+      hasPendingRef.current = false;
       timerRef.current = null;
       setHistory((prev) => ({
         past: [...prev.past, committedPrev].slice(-maxHistory),
@@ -86,6 +101,7 @@ export function useHistory<T>(initialPresent: T, maxHistory = 50) {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const isCmdOrCtrl = e.metaKey || e.ctrlKey;
       if (!isCmdOrCtrl) return;
 
@@ -123,9 +139,9 @@ export function useHistory<T>(initialPresent: T, maxHistory = 50) {
     set,
     undo,
     redo,
-    canUndo: history.past.length > 0,
+    canUndo: history.past.length > 0 || hasPendingRef.current,
     canRedo: history.future.length > 0,
-    pastCount: history.past.length,
+    pastCount: history.past.length + (hasPendingRef.current ? 1 : 0),
     futureCount: history.future.length,
   };
 }
