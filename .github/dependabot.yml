@@ -1,6 +1,5 @@
 version: 2
 updates:
-  # Monitor and update npm dependencies (React, Vite, Three.js, Lucide)
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
@@ -9,13 +8,26 @@ updates:
       time: "06:00"
       timezone: "America/Chicago"
     open-pull-requests-limit: 10
+    groups:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      three:
+        patterns:
+          - "three"
+          - "@types/three"
+      tauri-js:
+        patterns:
+          - "@tauri-apps/*"
     labels:
       - "dependencies"
       - "npm"
     commit-message:
       prefix: "npm"
 
-  # Monitor and update Cargo dependencies for Tauri Rust backend
   - package-ecosystem: "cargo"
     directory: "/src-tauri"
     schedule:
@@ -30,7 +42,6 @@ updates:
     commit-message:
       prefix: "cargo"
 
-  # Monitor and update GitHub Actions workflows
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

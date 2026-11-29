@@ -6,14 +6,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting an issue with **Wildcat Studio**!
+        Report a bug or dimensional discrepancy in Wildcat Studio.
 
   - type: input
     id: app_version
     attributes:
       label: Wildcat Studio Version
-      description: Found in the Help / About dialog (e.g. v1.1.1).
-      placeholder: "e.g. v1.1.1"
+      description: Found in Settings -> About Wildcat Studio (e.g. v1.2.0).
+      placeholder: "e.g. v1.2.0"
     validations:
       required: true
 
@@ -21,12 +21,14 @@ body:
     id: os
     attributes:
       label: Operating System
-      description: What operating system are you using?
+      description: Select your platform and package format.
       options:
-        - "macOS (Apple Silicon - M1/M2/M3/M4)"
+        - "macOS (Apple Silicon)"
         - "macOS (Intel x64)"
-        - "Windows 10 / 11 (64-bit)"
-        - "Linux (.AppImage / .deb)"
+        - "Windows 10 / 11 (x64)"
+        - "Windows 11 (ARM64)"
+        - "Linux x64 (.AppImage / .deb / .rpm)"
+        - "Linux ARM64 (.AppImage / .deb / .rpm)"
     validations:
       required: true
 

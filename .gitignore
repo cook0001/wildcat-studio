@@ -7,6 +7,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & frontend build outputs
 node_modules
 dist
 dist-ssr
@@ -16,7 +17,7 @@ dist-ssr
 src-tauri/target
 target
 
-# Editor directories and files
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -26,15 +27,3 @@ target
 *.njsproj
 *.sln
 *.sw?
-
-# Local scratch & developer notes
-Current_bugs
-current_bugs
-Current_bugs.*
-*.scratch.*
-scripts/delete-unused-repos.sh
-
-# AI Agent rules & configurations
-.agents/
-AGENTS.md
-agents.md
