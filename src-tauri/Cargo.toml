@@ -3,6 +3,9 @@ name = "wildcat-studio"
 version = "1.2.0"
 description = "Wildcat Studio - Desktop cartridge CAD and chamber reamer suite"
 authors = ["WildcatStudio"]
+license = "BSD-3-Clause"
+homepage = "https://2a.patchcraft.dev/#wildcat-studio"
+repository = "https://github.com/cook0001/wildcat-studio"
 edition = "2021"
 
 [lib]

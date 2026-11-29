@@ -350,36 +350,3 @@ jobs:
             gh release edit "$TAG_NAME" --notes-file release_notes.txt
             echo "Uploaded manifest, checksums, and signatures to release $TAG_NAME."
           fi
-
-  notify-store:
-    name: Notify ArmsTrader Store
-    needs: [pre-release-qc, sign-and-finalize]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger ArmsTrader Store Direct Sync
-        env:
-          ARMSTRADER_WEBHOOK_KEY: ${{ secrets[format('{0}', 'ARMSTRADER_WEBHOOK_KEY')] }}
-          ADMIN_API_KEY: ${{ secrets[format('{0}', 'ADMIN_API_KEY')] }}
-          ARMSTRADER_DISPATCH_TOKEN: ${{ secrets[format('{0}', 'ARMSTRADER_DISPATCH_TOKEN')] }}
-          TAG_NAME: ${{ needs.pre-release-qc.outputs.release_tag }}
-        run: |
-          echo "Wildcat Studio release successfully published to GitHub."
-          KEY="${ARMSTRADER_WEBHOOK_KEY:-$ADMIN_API_KEY}"
-          if [ -n "$KEY" ]; then
-            echo "Notifying ArmsTrader Store direct VPS webhook endpoint..."
-            curl -s -X POST \
-              -H "Authorization: Bearer $KEY" \
-              -H "Content-Type: application/json" \
-              https://armstrader.store/api/admin/sync-downloads \
-              -d "{\"app\": \"wildcat-studio\"}" || true
-          elif [ -n "$ARMSTRADER_DISPATCH_TOKEN" ]; then
-            echo "Dispatching release sync to cook0001/armstrader.store..."
-            curl -s -X POST \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer $ARMSTRADER_DISPATCH_TOKEN" \
-              https://api.github.com/repos/cook0001/armstrader.store/dispatches \
-              -d "{\"event_type\": \"app_released\", \"client_payload\": {\"app\": \"wildcat-studio\", \"version\": \"$TAG_NAME\"}}" || true
-          else
-            echo "Notice: Direct webhook keys not configured in repository secrets."
-            echo "ArmsTrader Store autonomous background sync engine will detect and stream these new binaries to the server."
-          fi

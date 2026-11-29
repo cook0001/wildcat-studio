@@ -1149,19 +1149,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div style={dividerStyle} />
 
                 <div style={{ padding: '6px 10px 4px 10px', fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  ArmoryVault Ecosystem
+                  PatchCraft 2A Suite
                 </div>
 
                 <div 
-                  id="menu-item-armstrader"
+                  id="menu-item-2a-suite"
                   style={dropdownItemStyle}
-                  onClick={() => { closeMenu(); openExternalLink('https://armstrader.store'); }}
+                  onClick={() => { closeMenu(); openExternalLink('https://2a.patchcraft.dev/'); }}
                   onMouseEnter={handleItemHover}
                   onMouseLeave={handleItemLeave}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Globe size={14} color="var(--cad-cyan)" />
-                    <span>ArmsTrader (armstrader.store)</span>
+                    <span>2a.patchcraft.dev (Suite Hub)</span>
                   </div>
                   <ExternalLink size={12} opacity={0.6} />
                 </div>
@@ -1169,27 +1169,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div 
                   id="menu-item-loadbench-suite"
                   style={dropdownItemStyle}
-                  onClick={() => { closeMenu(); openExternalLink('https://armstrader.store/loadbench'); }}
+                  onClick={() => { closeMenu(); openExternalLink('https://2a.patchcraft.dev/#loadbench'); }}
                   onMouseEnter={handleItemHover}
                   onMouseLeave={handleItemLeave}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Disc size={14} color="#3fb950" />
-                    <span>LoadBench Ballistics Suite</span>
-                  </div>
-                  <ExternalLink size={12} opacity={0.6} />
-                </div>
-
-                <div 
-                  id="menu-item-rangestudio-suite"
-                  style={dropdownItemStyle}
-                  onClick={() => { closeMenu(); openExternalLink('https://armstrader.store/rangestudio'); }}
-                  onMouseEnter={handleItemHover}
-                  onMouseLeave={handleItemLeave}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Crosshair size={14} color="#38bdf8" />
-                    <span>RangeStudio Telemetry Suite</span>
+                    <span>LoadBench Ballistics</span>
                   </div>
                   <ExternalLink size={12} opacity={0.6} />
                 </div>
@@ -1197,13 +1183,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div 
                   id="menu-item-armoryvault"
                   style={dropdownItemStyle}
-                  onClick={() => { closeMenu(); openExternalLink('https://armstrader.store/armoryvault'); }}
+                  onClick={() => { closeMenu(); openExternalLink('https://2a.patchcraft.dev/#armoryvault'); }}
                   onMouseEnter={handleItemHover}
                   onMouseLeave={handleItemLeave}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Shield size={14} color="var(--cad-cyan)" />
-                    <span>ArmoryVault Platform</span>
+                    <span>ArmoryVault</span>
                   </div>
                   <ExternalLink size={12} opacity={0.6} />
                 </div>

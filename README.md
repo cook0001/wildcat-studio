@@ -2,7 +2,7 @@
 
 Desktop cartridge CAD, chamber reamer specification, and internal volumetrics suite built with Tauri 2, Rust, React 19, TypeScript, and Three.js.
 
-This repository is the public home for source code, signed release builds, and the documentation site at [wildcat.armstrader.store](https://wildcat.armstrader.store/).
+This repository is the public home for source code and signed release builds, documented on the PatchCraft 2A & Ballistics Suite site at [2a.patchcraft.dev/#wildcat-studio](https://2a.patchcraft.dev/#wildcat-studio).
 
 ## Downloads and Signing
 
@@ -52,9 +52,9 @@ All dimensions, water capacity calculations, forming notes, and predicted pressu
 
 ## Related Projects
 
-- [ArmsTrader](https://armstrader.store) — Web utilities suite for firearm owners.
-- [ArmoryVault](https://github.com/cook0001/armoryvault) — Desktop firearm inventory, compliance, and vault management.
-- [LoadBench Studio](https://armstrader.store/loadbench) and [RangeStudio](https://armstrader.store/rangestudio) — Companion interior and exterior ballistics tools.
+- [PatchCraft 2A & Ballistics Suite](https://2a.patchcraft.dev/) — Documentation and release index for ArmoryVault, LoadBench, and Wildcat Studio.
+- [ArmoryVault](https://2a.patchcraft.dev/#armoryvault) ([GitHub](https://github.com/cook0001/armoryvault-source)) — Local-first encrypted firearm, ammunition, and compliance vault.
+- [LoadBench](https://2a.patchcraft.dev/#loadbench) ([GitHub](https://github.com/cook0001/loadbench-source)) — Desktop RK4 interior ballistics simulator and reloading workbench.
 
 ## License
 

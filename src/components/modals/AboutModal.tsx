@@ -94,14 +94,14 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenL
             marginBottom: '14px',
           }}>
             <div style={{ fontSize: '11px', color: 'var(--cad-cyan)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ExternalLink size={13} /> ArmoryVault Firearms Ecosystem
+              <ExternalLink size={13} /> PatchCraft 2A &amp; Ballistics Suite
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <a
-                href="https://armstrader.store"
+                href="https://2a.patchcraft.dev/"
                 target="_blank"
                 rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store'); }}
+                onClick={(e) => { e.preventDefault(); openExternalLink('https://2a.patchcraft.dev/'); }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -117,15 +117,15 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenL
                   cursor: 'pointer',
                 }}
               >
-                <span><strong>ArmsTrader</strong> — Firearm utilities, bill of sale & tools</span>
+                <span><strong>2a.patchcraft.dev</strong> — Documentation &amp; signed downloads hub</span>
                 <ExternalLink size={12} color="var(--cad-cyan)" />
               </a>
 
               <a
-                href="https://armstrader.store/loadbench"
+                href="https://2a.patchcraft.dev/#loadbench"
                 target="_blank"
                 rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store/loadbench'); }}
+                onClick={(e) => { e.preventDefault(); openExternalLink('https://2a.patchcraft.dev/#loadbench'); }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -141,15 +141,15 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenL
                   cursor: 'pointer',
                 }}
               >
-                <span><strong>LoadBench</strong> — Internal ballistics & reloading suite</span>
+                <span><strong>LoadBench</strong> — RK4 interior ballistics &amp; reloading workbench</span>
                 <ExternalLink size={12} color="#3fb950" />
               </a>
 
               <a
-                href="https://armstrader.store/rangestudio"
+                href="https://2a.patchcraft.dev/#armoryvault"
                 target="_blank"
                 rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store/rangestudio'); }}
+                onClick={(e) => { e.preventDefault(); openExternalLink('https://2a.patchcraft.dev/#armoryvault'); }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -165,55 +165,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenL
                   cursor: 'pointer',
                 }}
               >
-                <span><strong>RangeStudio</strong> — Optical target telemetry & exterior ballistics</span>
-                <ExternalLink size={12} color="#38bdf8" />
-              </a>
-
-              <a
-                href="https://armstrader.store/armoryvault"
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store/armoryvault'); }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '6px 10px',
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  borderRadius: '4px',
-                  color: '#fff',
-                  fontSize: '11.5px',
-                  textDecoration: 'none',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
-                  transition: 'all 0.15s ease',
-                  cursor: 'pointer',
-                }}
-              >
-                <span><strong>ArmoryVault</strong> — At-home firearms, ammo & accessories tracker</span>
-                <ExternalLink size={12} color="var(--cad-cyan)" />
-              </a>
-
-              <a
-                href="https://armstrader.store/companion"
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store/companion'); }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '6px 10px',
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  borderRadius: '4px',
-                  color: '#fff',
-                  fontSize: '11.5px',
-                  textDecoration: 'none',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
-                  transition: 'all 0.15s ease',
-                  cursor: 'pointer',
-                }}
-              >
-                <span><strong>ArmoryVault Companion</strong> — Mobile companion app</span>
+                <span><strong>ArmoryVault</strong> — Offline encrypted firearms, ammo &amp; compliance vault</span>
                 <ExternalLink size={12} color="var(--cad-cyan)" />
               </a>
             </div>

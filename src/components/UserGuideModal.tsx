@@ -150,88 +150,56 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             padding: '14px',
           }}>
             <h4 style={{ fontSize: '13px', color: 'var(--cad-cyan)', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ExternalLink size={14} /> ArmoryVault & Firearms Ecosystem Integration
+              <ExternalLink size={14} /> PatchCraft 2A &amp; Ballistics Suite
             </h4>
             <p style={{ color: 'var(--text-secondary)', fontSize: '12px', lineHeight: 1.6, marginBottom: '10px' }}>
-              Wildcat Studio pairs with companion tools in the ArmsTrader / ArmoryVault suite:
+              Wildcat Studio pairs with companion offline desktop tools on 2a.patchcraft.dev:
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '8px', fontSize: '12px' }}>
               <a
-                href="https://armstrader.store"
+                href="https://2a.patchcraft.dev/"
                 target="_blank"
                 rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store'); }}
+                onClick={(e) => { e.preventDefault(); openExternalLink('https://2a.patchcraft.dev/'); }}
                 style={ecoCardStyle}
               >
                 <div>
                   <strong style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Globe size={13} color="var(--cad-cyan)" /> ArmsTrader (armstrader.store)
+                    <Globe size={13} color="var(--cad-cyan)" /> 2a.patchcraft.dev
                   </strong>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: '2px 0 0 0' }}>Free firearms tools & web utilities suite</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: '2px 0 0 0' }}>Documentation &amp; signed downloads hub</p>
                 </div>
                 <ExternalLink size={13} color="var(--cad-cyan)" />
               </a>
 
               <a
-                href="https://armstrader.store/loadbench"
+                href="https://2a.patchcraft.dev/#loadbench"
                 target="_blank"
                 rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store/loadbench'); }}
+                onClick={(e) => { e.preventDefault(); openExternalLink('https://2a.patchcraft.dev/#loadbench'); }}
                 style={ecoCardStyle}
               >
                 <div>
                   <strong style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Disc size={13} color="#3fb950" /> LoadBench Ballistics
                   </strong>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: '2px 0 0 0' }}>Interior ballistics & propellant burn physics</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: '2px 0 0 0' }}>RK4 interior ballistics &amp; propellant burn physics</p>
                 </div>
                 <ExternalLink size={13} color="#3fb950" />
               </a>
 
               <a
-                href="https://armstrader.store/rangestudio"
+                href="https://2a.patchcraft.dev/#armoryvault"
                 target="_blank"
                 rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store/rangestudio'); }}
+                onClick={(e) => { e.preventDefault(); openExternalLink('https://2a.patchcraft.dev/#armoryvault'); }}
                 style={ecoCardStyle}
               >
                 <div>
                   <strong style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Crosshair size={13} color="#38bdf8" /> RangeStudio Telemetry
+                    <Shield size={13} color="var(--cad-cyan)" /> ArmoryVault
                   </strong>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: '2px 0 0 0' }}>RK4 trajectory engine & reticle DOPE cards</p>
-                </div>
-                <ExternalLink size={13} color="#38bdf8" />
-              </a>
-
-              <a
-                href="https://armstrader.store/armoryvault"
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store/armoryvault'); }}
-                style={ecoCardStyle}
-              >
-                <div>
-                  <strong style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Shield size={13} color="var(--cad-cyan)" /> ArmoryVault Platform
-                  </strong>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: '2px 0 0 0' }}>Firearms, ammo & gear vault desktop</p>
-                </div>
-                <ExternalLink size={13} color="var(--cad-cyan)" />
-              </a>
-
-              <a
-                href="https://armstrader.store/companion"
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => { e.preventDefault(); openExternalLink('https://armstrader.store/companion'); }}
-                style={ecoCardStyle}
-              >
-                <div>
-                  <strong style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <ExternalLink size={13} color="var(--cad-cyan)" /> ArmoryVault Companion
-                  </strong>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: '2px 0 0 0' }}>Mobile barcode scanner & encrypted LAN sync</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: '2px 0 0 0' }}>Offline encrypted firearms, ammo &amp; compliance vault</p>
                 </div>
                 <ExternalLink size={13} color="var(--cad-cyan)" />
               </a>
