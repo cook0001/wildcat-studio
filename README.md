@@ -9,8 +9,8 @@ This repository is the public home for source code, signed release builds, and t
 Installers for macOS (Universal: Apple Silicon and Intel), Windows (x64 and ARM64), and Linux (x64 and ARM64: AppImage, `.deb`, `.rpm`) are published on [GitHub Releases](https://github.com/cook0001/wildcat-studio/releases) alongside `SHA256SUMS.txt`.
 
 - In-app updates check `latest.json` via `@tauri-apps/plugin-updater`, verify payloads against the bundled Minisign public key, and relaunch natively.
-- macOS builds use Hardened Runtime (`minimumSystemVersion: "10.15"`, bundle identifier `com.wildcatstudio.desktop`). Release CI signs with `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, and `APPLE_SIGNING_IDENTITY`, and notarizes via App Store Connect API (`APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8`) or Apple ID (`APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`). If `APPLE_CERTIFICATE` is omitted, CI falls back to ad-hoc signing.
-- Linux releases sign `.rpm` package headers with `rpmsign`, publish detached `.asc` signatures for Linux packages and `SHA256SUMS.txt`, and attach the release public key (`wildcat-studio-signing-key.asc`) when `GPG_PRIVATE_KEY` (or `LAUNCHPAD_GPG_KEY`) is configured in GitHub Actions secrets.
+- macOS Universal builds use Hardened Runtime (`minimumSystemVersion: "10.15"`, bundle identifier `com.wildcatstudio.desktop`) and are Developer ID signed locally via `npm run build:macos:signed -- --target universal-apple-darwin` before uploading to GitHub Releases.
+- Windows (x64 & ARM64) and Linux (x64 & ARM64) installers are built in GitHub Actions (`.github/workflows/release.yml`). Linux releases sign `.rpm` package headers with `rpmsign`, publish detached `.asc` signatures for Linux packages and `SHA256SUMS.txt`, and attach `wildcat-studio-signing-key.asc` when `GPG_PRIVATE_KEY` (or `LAUNCHPAD_GPG_KEY`) is configured. After uploading a locally signed macOS bundle, run the workflow with `finalize_only: true` to regenerate `SHA256SUMS.txt`, `SHA256SUMS.txt.asc`, and `latest.json`.
 
 ## Architecture
 

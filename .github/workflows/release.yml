@@ -10,6 +10,11 @@ on:
         description: 'Release tag (optional, defaults to v<package.json.version>, e.g. v1.2.0)'
         required: false
         type: string
+      finalize_only:
+        description: 'Skip installer builds and only refresh GPG signatures, latest.json, and SHA256SUMS.txt'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -58,28 +63,35 @@ jobs:
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
+        if: ${{ inputs.finalize_only != true }}
         run: npm ci
 
       - name: TypeScript Typecheck
+        if: ${{ inputs.finalize_only != true }}
         run: npm run typecheck
 
       - name: Calculation Engine & Preset Unit Tests
+        if: ${{ inputs.finalize_only != true }}
         run: npm test
 
       - name: Production Bundle Verification
+        if: ${{ inputs.finalize_only != true }}
         run: npm run build
 
       - name: Setup Rust stable
+        if: ${{ inputs.finalize_only != true }}
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
 
       - name: Rust Cache
+        if: ${{ inputs.finalize_only != true }}
         uses: swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
 
       - name: Install Linux build dependencies
+        if: ${{ inputs.finalize_only != true }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -90,26 +102,27 @@ jobs:
             libssl-dev
 
       - name: Cargo Check
+        if: ${{ inputs.finalize_only != true }}
         run: cargo check --manifest-path src-tauri/Cargo.toml
 
       - name: Cargo Clippy
+        if: ${{ inputs.finalize_only != true }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
       - name: Rust Unit Tests
+        if: ${{ inputs.finalize_only != true }}
         run: cargo test --manifest-path src-tauri/Cargo.toml --verbose
 
   release:
     name: Build Installer (${{ matrix.platform }})
     needs: [pre-release-qc]
+    if: ${{ inputs.finalize_only != true }}
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-latest'
-            args: '--target universal-apple-darwin'
-            targets: 'aarch64-apple-darwin,x86_64-apple-darwin'
           - platform: 'windows-latest'
             args: ''
             targets: ''
@@ -159,64 +172,6 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare macOS Signing & Notarization
-        if: runner.os == 'macOS'
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          if [ -n "$APPLE_CERTIFICATE" ]; then
-            if [ -z "$APPLE_SIGNING_IDENTITY" ]; then
-              echo "::error::APPLE_CERTIFICATE is set, but APPLE_SIGNING_IDENTITY is missing."
-              exit 1
-            fi
-            {
-              echo "APPLE_CERTIFICATE<<EOF_APPLE_CERT"
-              printf '%s\n' "$APPLE_CERTIFICATE"
-              echo "EOF_APPLE_CERT"
-              echo "APPLE_CERTIFICATE_PASSWORD<<EOF_APPLE_CERT_PW"
-              printf '%s\n' "$APPLE_CERTIFICATE_PASSWORD"
-              echo "EOF_APPLE_CERT_PW"
-              echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"
-            } >> "$GITHUB_ENV"
-            if [ -n "$APPLE_API_KEY" ] && [ -n "$APPLE_API_ISSUER" ] && [ -n "$APPLE_API_KEY_P8" ]; then
-              KEY_PATH="${RUNNER_TEMP}/AuthKey_${APPLE_API_KEY}.p8"
-              if printf '%s' "$APPLE_API_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then
-                printf '%s\n' "$APPLE_API_KEY_P8" > "$KEY_PATH"
-              else
-                printf '%s' "$APPLE_API_KEY_P8" | base64 --decode > "$KEY_PATH"
-              fi
-              chmod 600 "$KEY_PATH"
-              echo "APPLE_API_KEY=$APPLE_API_KEY" >> "$GITHUB_ENV"
-              echo "APPLE_API_ISSUER=$APPLE_API_ISSUER" >> "$GITHUB_ENV"
-              echo "APPLE_API_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
-              echo "MACOS_NOTARIZE_ENABLED=true" >> "$GITHUB_ENV"
-              echo "Configured macOS Developer ID signing with App Store Connect API notarization."
-            elif [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
-              {
-                echo "APPLE_ID=$APPLE_ID"
-                echo "APPLE_PASSWORD<<EOF_APPLE_APP_PW"
-                printf '%s\n' "$APPLE_PASSWORD"
-                echo "EOF_APPLE_APP_PW"
-                echo "APPLE_TEAM_ID=$APPLE_TEAM_ID"
-                echo "MACOS_NOTARIZE_ENABLED=true"
-              } >> "$GITHUB_ENV"
-              echo "Configured macOS Developer ID signing with Apple ID notarization."
-            else
-              echo "Configured macOS Developer ID signing (notarization secrets not set)."
-            fi
-          else
-            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
-            echo "APPLE_CERTIFICATE not set; falling back to ad-hoc macOS signing."
-          fi
-
       - name: Build Tauri Application
         uses: tauri-apps/tauri-action@v1
         env:
@@ -233,28 +188,10 @@ jobs:
           uploadUpdaterJson: false
           args: ${{ matrix.args }}
 
-      - name: Verify macOS Code Signature
-        if: runner.os == 'macOS'
-        run: |
-          APP_PATH=$(find src-tauri/target -path "*/bundle/macos/*.app" -maxdepth 5 | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            echo "::error::Built .app bundle not found under src-tauri/target"
-            exit 1
-          fi
-          echo "Verifying code signature for: $APP_PATH"
-          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
-          codesign -dv --verbose=4 "$APP_PATH" 2>&1
-          if [ "${MACOS_NOTARIZE_ENABLED:-false}" = "true" ]; then
-            spctl --assess --type execute -vv "$APP_PATH"
-          fi
-
-      - name: Cleanup macOS API Key
-        if: always() && runner.os == 'macOS' && env.APPLE_API_KEY_PATH != ''
-        run: rm -f "$APPLE_API_KEY_PATH"
-
   sign-and-finalize:
     name: Linux GPG Sign, Updater Manifest & SHA256 Checksums
     needs: [pre-release-qc, release]
+    if: ${{ always() && needs.pre-release-qc.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -339,7 +276,7 @@ jobs:
             gpg --armor --export "$KEY_ID" > wildcat-studio-signing-key.asc
             UPLOAD_FILES+=("wildcat-studio-signing-key.asc")
 
-            # Sign RPM package headers in place and verify signatures before computing SHA256SUMS
+            # Sign RPM package headers in place (idempotent on finalize_only re-runs) and verify signatures
             shopt -s nullglob
             RPM_FILES=(release-assets/*.rpm)
             if [ "${#RPM_FILES[@]}" -gt 0 ]; then
@@ -353,13 +290,17 @@ jobs:
               rpm --dbpath "$RPM_DB_DIR" --import wildcat-studio-signing-key.asc
 
               for rpm_pkg in "${RPM_FILES[@]}"; do
-                echo "Signing RPM header: $rpm_pkg"
-                rpmsign --addsign \
-                  --define "_gpg_name $KEY_ID" \
-                  --define "__gpg_sign_cmd $RPM_GPG_CMD" \
-                  "$rpm_pkg"
-                rpm --dbpath "$RPM_DB_DIR" --checksig "$rpm_pkg"
-                UPLOAD_FILES+=("$rpm_pkg")
+                if rpm --dbpath "$RPM_DB_DIR" --checksig "$rpm_pkg" 2>/dev/null | grep -q "signatures OK"; then
+                  echo "RPM header already validly signed: $rpm_pkg"
+                else
+                  echo "Signing RPM header: $rpm_pkg"
+                  rpmsign --addsign \
+                    --define "_gpg_name $KEY_ID" \
+                    --define "__gpg_sign_cmd $RPM_GPG_CMD" \
+                    "$rpm_pkg"
+                  rpm --dbpath "$RPM_DB_DIR" --checksig "$rpm_pkg"
+                  UPLOAD_FILES+=("$rpm_pkg")
+                fi
               done
               rm -rf "$RPM_DB_DIR"
             fi
