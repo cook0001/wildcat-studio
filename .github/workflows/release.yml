@@ -281,11 +281,13 @@ jobs:
             RPM_FILES=(release-assets/*.rpm)
             if [ "${#RPM_FILES[@]}" -gt 0 ]; then
               GPG_BIN=$(command -v gpg)
-              RPM_GPG_CMD="$GPG_BIN --batch --no-verbose --no-armor --no-secmem-warning --pinentry-mode loopback --digest-algo SHA256 -u $KEY_ID"
+              GPG_WRAPPER="$GNUPGHOME/rpm-gpg-wrapper.sh"
               if [ -n "$RAW_GPG_PASS" ]; then
-                RPM_GPG_CMD="$RPM_GPG_CMD --passphrase-file $PASS_FILE"
+                printf '#!/usr/bin/env bash\nexec "%s" --batch --pinentry-mode loopback --passphrase-file "%s" "$@"\n' "$GPG_BIN" "$PASS_FILE" > "$GPG_WRAPPER"
+              else
+                printf '#!/usr/bin/env bash\nexec "%s" --batch --pinentry-mode loopback "$@"\n' "$GPG_BIN" > "$GPG_WRAPPER"
               fi
-              RPM_GPG_CMD="$RPM_GPG_CMD -sbo %{__signature_filename} %{__plaintext_filename}"
+              chmod 700 "$GPG_WRAPPER"
 
               RPM_DB_DIR=$(mktemp -d)
               rpm --dbpath "$RPM_DB_DIR" --import wildcat-studio-signing-key.asc
@@ -297,9 +299,9 @@ jobs:
                   echo "Signing RPM header: $rpm_pkg"
                   rpmsign --addsign \
                     --define "_signature gpg" \
-                    --define "__gpg $GPG_BIN" \
+                    --define "__gpg $GPG_WRAPPER" \
                     --define "_gpg_name $KEY_ID" \
-                    --define "__gpg_sign_cmd $RPM_GPG_CMD" \
+                    --define "_gpg_digest_algo sha256" \
                     "$rpm_pkg"
                   rpm --dbpath "$RPM_DB_DIR" --checksig "$rpm_pkg"
                   UPLOAD_FILES+=("$rpm_pkg")
