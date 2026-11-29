@@ -283,9 +283,9 @@ jobs:
               GPG_BIN=$(command -v gpg)
               GPG_WRAPPER="$GNUPGHOME/rpm-gpg-wrapper.sh"
               if [ -n "$RAW_GPG_PASS" ]; then
-                printf '#!/usr/bin/env bash\nexec "%s" --batch --pinentry-mode loopback --passphrase-file "%s" "$@"\n' "$GPG_BIN" "$PASS_FILE" > "$GPG_WRAPPER"
+                printf '#!/usr/bin/env bash\nexec "%s" --batch --yes --pinentry-mode loopback --passphrase-file "%s" "$@"\n' "$GPG_BIN" "$PASS_FILE" > "$GPG_WRAPPER"
               else
-                printf '#!/usr/bin/env bash\nexec "%s" --batch --pinentry-mode loopback "$@"\n' "$GPG_BIN" > "$GPG_WRAPPER"
+                printf '#!/usr/bin/env bash\nexec "%s" --batch --yes --pinentry-mode loopback "$@"\n' "$GPG_BIN" > "$GPG_WRAPPER"
               fi
               chmod 700 "$GPG_WRAPPER"
 
