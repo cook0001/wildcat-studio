@@ -280,7 +280,8 @@ jobs:
             shopt -s nullglob
             RPM_FILES=(release-assets/*.rpm)
             if [ "${#RPM_FILES[@]}" -gt 0 ]; then
-              RPM_GPG_CMD="gpg --batch --no-verbose --no-armor --pinentry-mode loopback --digest-algo SHA256 -u %{__gpg_name}"
+              GPG_BIN=$(command -v gpg)
+              RPM_GPG_CMD="$GPG_BIN --batch --no-verbose --no-armor --no-secmem-warning --pinentry-mode loopback --digest-algo SHA256 -u $KEY_ID"
               if [ -n "$RAW_GPG_PASS" ]; then
                 RPM_GPG_CMD="$RPM_GPG_CMD --passphrase-file $PASS_FILE"
               fi
@@ -295,6 +296,8 @@ jobs:
                 else
                   echo "Signing RPM header: $rpm_pkg"
                   rpmsign --addsign \
+                    --define "_signature gpg" \
+                    --define "__gpg $GPG_BIN" \
                     --define "_gpg_name $KEY_ID" \
                     --define "__gpg_sign_cmd $RPM_GPG_CMD" \
                     "$rpm_pkg"
