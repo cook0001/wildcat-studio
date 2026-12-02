@@ -15,13 +15,28 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+        update-types:
+          - "minor"
+          - "patch"
       three:
         patterns:
           - "three"
           - "@types/three"
+        update-types:
+          - "minor"
+          - "patch"
       tauri-js:
         patterns:
           - "@tauri-apps/*"
+        update-types:
+          - "minor"
+          - "patch"
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "dependencies"
       - "npm"
@@ -36,6 +51,13 @@ updates:
       time: "06:00"
       timezone: "America/Chicago"
     open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "dependencies"
       - "cargo"
@@ -50,6 +72,13 @@ updates:
       time: "06:00"
       timezone: "America/Chicago"
     open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "dependencies"
       - "actions"
