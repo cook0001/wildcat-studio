@@ -5,6 +5,9 @@ on:
     - cron: '0 2 * * 0' # Every Sunday at 02:00 UTC
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
