@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-06
+
+### Changed
+- Switched project license from MIT to BSD-3-Clause across `LICENSE`, package metadata, documentation, and in-app license/about modals.
+- Updated navigation, user guide, and about modal links to `2a.patchcraft.dev` and removed legacy `armstrader.store` hooks.
+- Updated Rust (`url`, `cookie`) and npm dependencies (`react`, `three`, `lucide-react`, `@tauri-apps/api`, `vite`) for security and maintenance.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added
