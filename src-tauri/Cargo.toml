@@ -1,6 +1,6 @@
 [package]
 name = "wildcat-studio"
-version = "1.2.1"
+version = "1.2.2"
 description = "Wildcat Studio - Desktop cartridge CAD and chamber reamer suite"
 authors = ["WildcatStudio"]
 license = "BSD-3-Clause"

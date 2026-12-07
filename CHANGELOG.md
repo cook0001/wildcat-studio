@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-06
+
+### Fixed
+- Synchronized `src-tauri/Cargo.lock` (`tauri` 2.13.0, `tauri-plugin-dialog` 2.9.0, `tauri-plugin-fs` 2.8.0) with `package-lock.json` (`@tauri-apps/api` / `@tauri-apps/cli` 2.13.0, `@tauri-apps/plugin-dialog` 2.9.0, `@tauri-apps/plugin-fs` 2.8.0) so cross-platform Tauri release builds pass version consistency checks.
+
 ## [1.2.1] - 2026-12-06
 
 ### Changed
