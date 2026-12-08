@@ -68,12 +68,17 @@ if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
 fi
 
 NOTARIZE_CONFIGURED=false
+NOTARY_VIA_KEYCHAIN=false
 if [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ] && [ -n "${APPLE_API_KEY_PATH:-}" ]; then
   NOTARIZE_CONFIGURED=true
   echo "Notarization enabled via App Store Connect API key ($APPLE_API_KEY)."
 elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
   NOTARIZE_CONFIGURED=true
   echo "Notarization enabled via Apple ID ($APPLE_ID)."
+elif [ -n "${NOTARY_PROFILE:-}" ]; then
+  NOTARIZE_CONFIGURED=true
+  NOTARY_VIA_KEYCHAIN=true
+  echo "Notarization enabled via notarytool keychain profile ($NOTARY_PROFILE)."
 else
   echo "Notice: Notarization credentials not set; bundle will be Developer ID signed with Hardened Runtime + secure timestamp, but not notarized."
 fi
@@ -104,12 +109,25 @@ if [ -n "$DMG_PATH" ]; then
   fi
 fi
 
+if [ "$NOTARY_VIA_KEYCHAIN" = "true" ]; then
+  if [ -z "$DMG_PATH" ]; then
+    echo "Error: NOTARY_PROFILE is set but no .dmg bundle was found to submit for notarization." >&2
+    exit 1
+  fi
+  echo ""
+  echo "Submitting .dmg for Apple notarization via keychain profile '$NOTARY_PROFILE'..."
+  xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$DMG_PATH"
+  xcrun stapler staple "$APP_PATH"
+fi
+
 echo ""
 echo "Gatekeeper assessment (spctl):"
 if [ "$NOTARIZE_CONFIGURED" = "true" ]; then
   spctl --assess --type execute -vv "$APP_PATH"
+  xcrun stapler validate "$APP_PATH"
   if [ -n "$DMG_PATH" ]; then
-    xcrun stapler validate "$DMG_PATH" || true
+    xcrun stapler validate "$DMG_PATH"
   fi
 else
   spctl --assess --type execute -vv "$APP_PATH" || echo "(Expected until notarized with Apple notarytool / App Store Connect API credentials.)"
